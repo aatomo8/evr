@@ -12,10 +12,11 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMenu, QMessageBox, QWidget
 
+import projetos_dialogo
 from aparencia import Preferencias
 from documento import Documento
 from janela import Janela
-from projetos import EXTENSAO, NOME_PADRAO, Biblioteca, ErroProjeto, MudancaExterna, Projeto, ProjetoEmUso
+from projetos import NOME_PADRAO, Biblioteca, ErroProjeto, MudancaExterna, Projeto, ProjetoEmUso, nome_de_arquivo
 from salvamento import MAXIMO_MS, PAUSA_MS, SalvamentoAutomatico
 
 SALVAR_COMO, DESCARTAR, SOBRESCREVER = "salvar_como", "descartar", "sobrescrever"
@@ -28,18 +29,20 @@ def perguntar_nome(pai: QWidget, titulo: str) -> str | None:
     return nome.strip() if ok and nome.strip() else None
 
 
-def escolher_para_abrir(pai: QWidget, pasta: Path) -> Path | None:
-    caminho, _filtro = QFileDialog.getOpenFileName(pai, "Abrir projeto", str(pasta), f"Roteiros do EVR (*{EXTENSAO})")
+def escolher_pasta_de_projeto(pai: QWidget, inicio: Path) -> Path | None:
+    """Uma pasta de projeto que não está na lista (por exemplo, copiada de outro computador)."""
+    caminho = QFileDialog.getExistingDirectory(pai, "Abrir pasta de projeto", str(inicio))
     return Path(caminho) if caminho else None
 
 
 def escolher_para_salvar(pai: QWidget, sugestao: Path) -> Path | None:
-    caminho, _filtro = QFileDialog.getSaveFileName(pai, "Salvar projeto como", str(sugestao),
-                                                   f"Roteiros do EVR (*{EXTENSAO})")
+    """O lugar e o nome da pasta do projeto. A pasta é criada pelo EVR; o roteiro vai dentro dela."""
+    caminho, _filtro = QFileDialog.getSaveFileName(pai, "Salvar projeto como (o nome será o da pasta)", str(sugestao),
+                                                   "Pasta de projeto (*)", options=QFileDialog.DontConfirmOverwrite)
     if not caminho:
         return None
     caminho = Path(caminho)
-    return caminho if caminho.suffix.lower() == EXTENSAO else caminho.with_name(caminho.name + EXTENSAO)
+    return caminho.with_name(nome_de_arquivo(caminho.name))
 
 
 def perguntar(pai: QWidget, titulo: str, texto: str, opcoes: list[tuple[str, str]]) -> str | None:
@@ -64,7 +67,8 @@ def pasta_documentos() -> Path:
 
 class ControleProjetos:
     perguntar_nome = staticmethod(perguntar_nome)
-    escolher_para_abrir = staticmethod(escolher_para_abrir)
+    escolher_projeto = staticmethod(projetos_dialogo.escolher_projeto)
+    escolher_pasta_de_projeto = staticmethod(escolher_pasta_de_projeto)
     escolher_para_salvar = staticmethod(escolher_para_salvar)
     perguntar = staticmethod(perguntar)
     informar = staticmethod(informar)
@@ -104,7 +108,7 @@ class ControleProjetos:
     def _ligar_menu(self) -> None:
         j = self.janela
         for acao, texto, funcao in ((j.acao_novo, "&Novo projeto…", self.novo),
-                                    (j.acao_abrir, "&Abrir projeto…", self.abrir),
+                                    (j.acao_abrir, "&Projetos…", self.abrir),
                                     (j.acao_salvar, "&Salvar agora", self.salvar_agora),
                                     (j.acao_salvar_como, "Salvar &como…", self.salvar_como)):
             acao.setText(texto)
@@ -118,10 +122,10 @@ class ControleProjetos:
 
     def _montar_recentes(self) -> None:
         self.menu_recentes.clear()
-        atual = self.projeto.caminho if self.projeto else None
+        atual = self.projeto.pasta if self.projeto else None
         recentes = [c for c in self.biblioteca.recentes() if c != atual]
         for caminho in recentes:
-            acao = self.menu_recentes.addAction(caminho.stem.replace("&", "&&"))
+            acao = self.menu_recentes.addAction(caminho.name.replace("&", "&&"))
             acao.setToolTip(str(caminho))
             acao.setStatusTip(str(caminho))
             acao.triggered.connect(lambda _marcado=False, c=caminho: self.abrir(c))
@@ -135,7 +139,7 @@ class ControleProjetos:
         self.salvamento.situacao_mudou.connect(self._atualizar_situacao)
         documento.ao_mudar = self.salvamento.mudou
         if self.janela.documento is not documento:
-            self.janela.trocar_documento(documento, projeto.nome)
+            self.janela.trocar_documento(documento)
         self._atualizar_situacao()
 
     def _desativar(self) -> None:
@@ -157,10 +161,11 @@ class ControleProjetos:
         elif s.gravando:
             texto = "Salvando…"
         else:
-            onde = "na pasta do EVR" if projeto.interno else f"em {projeto.caminho}"
+            onde = "na pasta do EVR" if projeto.interno else f"em {projeto.pasta}"
             texto = f"Protótipo. Salvo automaticamente {onde}."
-        self.janela.titulo.setText(projeto.nome)
-        self.janela.setWindowTitle(f"{projeto.nome} — EVR (protótipo)")
+        titulo = f"{projeto.nome} — EVR (protótipo)"
+        if self.janela.windowTitle() != titulo:
+            self.janela.definir_titulo(projeto.nome, titulo)
         self.janela.AVISO = texto
         self.janela._avisar(texto)
 
@@ -202,14 +207,24 @@ class ControleProjetos:
         if nome is not None:
             self._trocar_para(lambda: self.biblioteca.criar(nome), "criar outro projeto")
 
-    def abrir(self, caminho: Path | None = None) -> None:
-        if caminho is None:
-            caminho = self.escolher_para_abrir(self.janela, self.biblioteca.pasta_projetos)
-            if caminho is None:
+    def abrir(self, pasta: Path | None = None) -> None:
+        """Sem `pasta`, mostra a lista de projetos."""
+        if pasta is None:
+            escolha = self.escolher_projeto(self.janela, self.biblioteca.listar(), self.projeto.pasta)
+            if escolha is None:
                 return
-        if Path(caminho).resolve() == self.projeto.caminho:
+            if escolha.acao == projetos_dialogo.NOVO:
+                self.novo()
+                return
+            if escolha.acao == projetos_dialogo.OUTRA_PASTA:
+                pasta = self.escolher_pasta_de_projeto(self.janela, self.pasta_documentos())
+                if pasta is None:
+                    return
+            else:
+                pasta = escolha.pasta
+        if Path(pasta).resolve() == self.projeto.pasta:
             return
-        self._trocar_para(lambda: self.biblioteca.abrir(caminho), "abrir outro projeto")
+        self._trocar_para(lambda: self.biblioteca.abrir(pasta), "abrir outro projeto")
 
     def _trocar_para(self, abrir: Callable[[], Projeto], motivo: str) -> None:
         if not self._liberar_atual(motivo):
@@ -239,7 +254,7 @@ class ControleProjetos:
 
     def salvar_como(self) -> bool:
         """Leva o projeto para outro arquivo; o salvamento automático passa a gravar nele."""
-        sugestao = self.pasta_documentos() / f"{self.projeto.nome}{EXTENSAO}"
+        sugestao = self.pasta_documentos() / self.projeto.nome
         destino = self.escolher_para_salvar(self.janela, sugestao)
         if destino is None:
             return False

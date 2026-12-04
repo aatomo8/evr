@@ -1838,3 +1838,36 @@ def test_dialogo_de_card_sem_nome_e_botao_extra(app):
     dialogo.botao_extra.click()
     assert dialogo.resposta() == cores_dialogo.Resposta(cores_dialogo.EXTRA, LARANJA, None)
     dialogo.deleteLater()
+
+
+# ====================================================================== números das linhas
+
+@pytest.mark.parametrize("linhas, esperado", [
+    ([""], [None]), (["a"], [1]), (["a", "", "b", "  \t", "c"], [1, None, 2, None, 3]),
+    (["", "", "x"], [None, None, 1]), ([" ", "y"], [None, 1])])
+def test_numerar_so_as_linhas_escritas(linhas, esperado):
+    assert j.numerar_linhas(linhas) == esperado
+
+
+def test_numeros_acompanham_o_texto_e_nao_entram_nele(abrir):
+    janela = abrir(Estado("um\n\ndois"))
+    assert janela.veio.numeros() == [1, None, 2]
+    janela.veio.setFocus()
+    cursor = janela.veio.textCursor()
+    cursor.setPosition(3)                                     # na linha vazia
+    janela.veio.setTextCursor(cursor)
+    digitar(janela, "x")
+    assert janela.veio.numeros() == [1, 2, 3]
+    assert janela.documento.estado.texto == "um\nx\ndois"     # os números são só de exibição
+    janela.veio.grab()                                        # desenhar não falha
+    conferir(janela)
+
+
+def test_numeros_podem_ser_escondidos(abrir):
+    janela = abrir()
+    assert janela.acao_numeros.isChecked() and janela.veio.mostrar_numeros
+    janela.acao_numeros.trigger()
+    assert not janela.veio.mostrar_numeros
+    janela.veio.grab()
+    janela.acao_numeros.trigger()
+    assert janela.veio.mostrar_numeros

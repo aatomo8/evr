@@ -38,7 +38,8 @@ Extensível por pacotes (Windows · Linux · macOS).
 - **Cores do card:** cada card pode ter fundo, texto e negrito próprios, **um conjunto por perfil**. Sem cores para o
   perfil atual, o card segue o perfil. As cores ficam no roteiro e entram no histórico de desfazer.
 - **Tela cheia:** o EVR sempre abre em tela cheia.
-- **Menu superior:** Arquivo, Editar, Exibir e Ajuda, visível também em tela cheia.
+- **Menu superior:** Arquivo, Editar, Exibir e Ajuda, visível também em tela cheia: é o que as pessoas esperam
+  encontrar e mostra que há mais recursos.
 - **Etiqueta no card:** uma faixa colorida na borda, sem o nome. O papel fica livre para as cores do card.
 - **Sem botão "Novo card":** os cards nascem de trechos do roteiro ou de outros cards. Um trecho selecionado em um
   card e levado para fora dele vira um novo card.
@@ -47,9 +48,16 @@ Extensível por pacotes (Windows · Linux · macOS).
   - **TV:** os apresentadores e o que cada um fala.
   - **Séries e cinema:** o roteiro principal, com o registro das personas de cada personagem.
   - **IA** e **transcrição por voz**.
-- **Projeto:** um projeto é um arquivo de roteiro. Um projeto novo nasce na pasta oculta do app (AppData no Windows,
-  Application Support no macOS, `~/.local/share` no Linux) e é salvo sozinho. Arquivo → Salvar como o leva para
-  qualquer pasta, e o salvamento automático passa a gravar lá. Ao abrir, o EVR reabre o último projeto.
+- **Projeto:** um projeto é uma **pasta com o roteiro (`roteiro.md`) dentro**; o nome do projeto é o da pasta. Um
+  projeto novo nasce na pasta oculta do app (AppData no Windows, Application Support no macOS, `~/.local/share` no
+  Linux) e é salvo sozinho. Arquivo → Salvar como cria a pasta do projeto onde a pessoa escolher, e o salvamento
+  automático passa a gravar lá. Ao abrir, o EVR reabre o último projeto. Arquivo → Projetos lista as pastas da pasta
+  oculta e os recentes de outros lugares.
+- **Números das linhas:** cada linha escrita do roteiro (cada parágrafo, terminado com Enter) tem um número na margem
+  esquerda; as linhas vazias não recebem número nem contam. Não depende da largura da coluna. É só de exibição: não
+  entra no texto nem na exportação. Exibir → Números das linhas esconde.
+- **Área útil:** o máximo de espaço para o texto. O nome do roteiro fica na barra de título da janela e, em tela
+  cheia (quando ela some), no canto da barra de menu. O menu superior continua sempre visível.
 - **Salvamento automático:** em segundo plano, depois de uma pausa na escrita ou a cada 30 s sem pausa, e ao fechar.
   Nunca grava por cima de uma mudança feita por outro programa, impede abrir o mesmo projeto em duas janelas e
   guarda cópias de segurança.

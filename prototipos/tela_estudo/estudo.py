@@ -111,10 +111,16 @@ def estilo(t: Tema) -> str:
         QMenu::separator {{ height: 1px; background: {t.papeis[""]}; margin: 5px 0; }}
         QMessageBox, QDialog {{ background: {t.mesa}; }}
         QDialog QCheckBox {{ color: {t.na_mesa}; }}
+        QDialog QTreeWidget {{ background: {t.pagina}; color: {t.tinta}; border: 1px solid {t.na_mesa_suave};
+            selection-background-color: {t.selecao}; selection-color: {t.tinta}; }}
+        QDialog QTreeWidget::item {{ padding: 5px 4px; }}
+        QDialog QTreeWidget::item:disabled {{ color: {t.tinta_suave}; }}
+        QDialog QHeaderView::section {{ background: {t.sombra}; color: {t.na_mesa}; border: none; padding: 5px 6px; }}
         QDialog QLineEdit {{ background: {t.pagina}; color: {t.tinta}; border: 1px solid {t.na_mesa_suave};
             padding: 4px 6px; selection-background-color: {t.selecao}; selection-color: {t.tinta}; }}
         QLabel {{ color: {t.na_mesa}; background: transparent; }}
         QLabel[suave="true"] {{ color: {t.na_mesa_suave}; }}
+        #titulo_roteiro {{ padding: 0 14px; }}
         QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
         QPushButton {{
             color: {t.na_mesa}; background: transparent; border: 2px solid transparent; padding: 5px 9px; }}
@@ -580,8 +586,12 @@ class TelaEstudo(QWidget):
         self.resize(1440, 860)                           # tamanho ao sair da tela cheia
         self.setMinimumSize(900, 560)
 
+        # O nome do roteiro fica na barra de título da janela e, como em tela cheia ela some, também no canto da
+        # barra de menu, que já ocupa essa altura: nenhuma linha da tela é gasta com ele.
         self.titulo = QLabel("Título do roteiro")
-        self.titulo.setFont(fonte(INTERFACE, 16, 700))
+        self.titulo.setObjectName("titulo_roteiro")
+        self.titulo.setFont(fonte(INTERFACE, 11, 600))
+        self.titulo.setProperty("suave", True)
         cards = cards_exemplo() if com_cards else {"esquerda": [], "direita": []}
         self.esquerda = self.TIPO_LADO("esquerda", cards["esquerda"], tema)
         self.direita = self.TIPO_LADO("direita", cards["direita"], tema)
@@ -600,9 +610,8 @@ class TelaEstudo(QWidget):
         self.aviso.setProperty("suave", True)
         coluna = QVBoxLayout(self)
         coluna.setMenuBar(self._criar_menu())
-        coluna.setContentsMargins(22, 14, 22, 10)
-        coluna.setSpacing(12)
-        coluna.addWidget(self.titulo)
+        coluna.setContentsMargins(22, 10, 22, 8)
+        coluna.setSpacing(8)
         coluna.addWidget(self.divisor, 1)
         coluna.addWidget(self.aviso)
 
@@ -611,6 +620,17 @@ class TelaEstudo(QWidget):
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._cor_do_sistema_mudou)
         self._estilizar()
         self._atualizar_menu()
+
+    def definir_titulo(self, nome: str, janela: str) -> None:
+        """O nome do roteiro no canto da barra de menu e o título da janela (que some em tela cheia)."""
+        self.titulo.setText(nome)
+        self.titulo.setToolTip(nome)
+        self.setWindowTitle(janela)
+        barra = self.layout().menuBar()
+        barra.setCornerWidget(self.titulo, Qt.TopRightCorner)   # refaz a medida do canto para o texto novo
+        self.titulo.adjustSize()
+        barra.adjustSize()
+        barra.update()
 
     def _guardar(self, _lado: str) -> None:
         self._avisar("Na tela de estudo, o trecho não é movido.")
@@ -659,6 +679,7 @@ class TelaEstudo(QWidget):
         item(editar, "Locali&zar…", padrao.Find)
 
         exibir = menu("E&xibir")
+        self.menu_exibir = exibir
         self.acao_tela = item(exibir, "", "F11", self.alternar_tela_cheia)
         cor = exibir.addMenu("&Cor do tema")
         cor.setFont(exibir.font())
@@ -674,6 +695,7 @@ class TelaEstudo(QWidget):
 
         ajuda = menu("A&juda")
         item(ajuda, "&Sobre o EVR", None, self._sobre)
+        barra.setCornerWidget(self.titulo, Qt.TopRightCorner)
         return barra
 
     @staticmethod

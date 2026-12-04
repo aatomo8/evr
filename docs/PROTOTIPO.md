@@ -295,15 +295,30 @@ avisar e oferecer a divisão. Com 200 cards, criar só os visíveis.
   antes de incluir a extração de trechos.
 - Nesse método, Ctrl+Z logo depois de `´` vira `ź`, antes de chegar ao EVR. O texto entra no histórico normalmente.
 
+### Números das linhas
+
+Pedido do usuário em 04/12/2026. Cada parágrafo escrito do roteiro recebe um número, desenhado na margem que a página
+já tinha (nenhuma largura do texto é usada); linhas vazias ou só com espaços não contam. Por parágrafo, e não por linha
+da tela, para que o número de um trecho não mude ao redimensionar. Os cards não são numerados.
+
+Recalcular a numeração a cada mudança, com 50 mil palavras (95% das vezes): **1,4 ms** em parágrafos de 80 palavras e
+**9,4 ms** com 50 mil linhas de uma palavra. No segundo caso, isso pesa na meta de 16 ms por tecla; se for um caso
+real, recalcular só a partir do parágrafo editado.
+
 ### Projetos e salvamento automático
 
 Pedido do usuário em 04/12/2026. Modelo híbrido, como o "hot exit" do Sublime Text: o projeto nasce na pasta oculta e
 é salvo sozinho; "Salvar como" o leva para qualquer lugar. **Com isso, o protótipo passa a gravar arquivos de
 verdade:** o formato ainda é experimental e vai precisar de migração.
 
+- **Cada projeto é uma pasta** com `roteiro.md` dentro; o nome do projeto é o da pasta. Os projetos da primeira
+  versão (arquivos soltos em `projetos/`) viram pastas sozinhos ao abrir; um que esteja aberto por um EVR antigo
+  fica para a próxima vez.
 - `uv run evr.py` reabre o último projeto ou, na primeira vez, cria "Sem título". `uv run janela.py` continua só
   com o exemplo, sem salvar.
-- **Arquivo:** Novo projeto (pede o nome), Abrir projeto, Abrir recente, Salvar agora e Salvar como.
+- **Arquivo:** Novo projeto (pede o nome), Projetos (`Ctrl+O`: lista com nome, local e data; abre, cria ou abre uma
+  pasta de outro lugar), Abrir recente, Salvar agora e Salvar como (cria a pasta do projeto no lugar escolhido; nunca
+  usa uma pasta que já tenha conteúdo).
 - **Pasta oculta** (`QStandardPaths.AppDataLocation`): `projetos/`, `copias/`, `travas/` e `recentes.json`. Os nomes
   de arquivo são válidos nos três sistemas (caracteres e nomes reservados do Windows).
 - **Salvamento:** em uma thread, 2 s depois da última mudança ou a cada 30 s sem pausa, sempre com o estado mais
@@ -314,7 +329,7 @@ verdade:** o formato ainda é experimental e vai precisar de migração.
 - **Trava:** `QLockFile` impede abrir o mesmo projeto em duas janelas do mesmo computador. A trava de um EVR que
   caiu é removida ao abrir de novo (verificado).
 - **Cópias de segurança:** antes de substituir o arquivo, no máximo uma a cada 10 minutos, até 20 por projeto. Ao
-  sair da pasta oculta, o arquivo antigo também vira cópia; ao gravar por cima de outro arquivo, ele também.
+  sair da pasta oculta, o roteiro antigo também vira cópia, e a pasta vazia é removida (outros arquivos ficam).
 - **Testes:** 38 novos, incluindo o salvamento real em segundo plano. Teste de fumaça do `evr.py` em uma pasta
   temporária: abrir, digitar, salvar sozinho, fechar e reabrir.
 - **Limites:** a trava não protege entre computadores (por exemplo, o mesmo arquivo em uma pasta sincronizada aberto

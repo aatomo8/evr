@@ -28,7 +28,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QElapsedTimer, QEvent, QMimeData, QPoint, QPointF, QStandardPaths, Qt, QTimer, Signal
+from PySide6.QtCore import QElapsedTimer, QEvent, QMimeData, QPoint, QPointF, QRectF, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import (QAction, QActionGroup, QColor, QDrag, QKeySequence, QPainter, QPen, QTextBlockFormat,
                            QTextCursor)
 from PySide6.QtWidgets import QApplication, QFrame, QMenu, QMessageBox, QPlainTextEdit, QTextEdit
@@ -118,6 +118,18 @@ def tema_do_card(tema: estudo.Tema, cores: Cores) -> estudo.Tema:
     return replace(tema, papeis={**tema.papeis, "": cores.fundo}, tinta=cores.texto,
                    tinta_suave=ap.misturar(cores.texto, cores.fundo, 0.40),
                    selecao=ap.misturar(cores.fundo, cores.texto, 0.30))
+
+
+def numerar_linhas(linhas: list[str]) -> list[int | None]:
+    """O número de cada linha escrita; as vazias (ou só com espaços) ficam com None e não contam."""
+    numeros, n = [], 0
+    for linha in linhas:
+        if linha.strip():
+            n += 1
+            numeros.append(n)
+        else:
+            numeros.append(None)
+    return numeros
 
 
 def _peso(fonte) -> int:
@@ -417,6 +429,8 @@ class VeioEditavel(EdicaoLigada, estudo.Veio):
     ao_soltar: Callable[[int, bool], None] | None = None
 
     sem_barra = False                                    # durante um arraste, a barra da seleção não aparece
+    mostrar_numeros = True                               # número de cada linha escrita, na margem esquerda
+    _numeros: tuple[int, list[int | None]] = (-1, [])    # (revisão do documento do Qt, números por bloco)
     _marca: int | None = None                            # onde o arraste vai cair, em posição do Qt
     _ancora = (0, 0, -1)                                 # posição e altura da linha do topo, e valor da barra
 
@@ -429,6 +443,7 @@ class VeioEditavel(EdicaoLigada, estudo.Veio):
         self._ponto = QPoint()
         self._rolagem = RolagemNasBordas(self.verticalScrollBar(), self._marcar)
         self._ligar_edicao()
+        self.document().contentsChanged.connect(self._conferir_numeros)
 
     def _preencher(self) -> None:
         """O conteúdo vem do documento, em `carregar`, e não do exemplo da tela de estudo."""
@@ -500,11 +515,53 @@ class VeioEditavel(EdicaoLigada, estudo.Veio):
 
     def paintEvent(self, e):
         super().paintEvent(e)
+        if self.mostrar_numeros:
+            self._pintar_numeros()
         if self._marca is not None:
             cursor = QTextCursor(self.document())
             cursor.setPosition(self._marca)
             area = self.cursorRect(cursor)
             QPainter(self.viewport()).fillRect(area.left() - 1, area.top(), 3, area.height(), QColor(self.tema.foco))
+
+    # ------------------------------------------------------------------ números das linhas
+    def numeros(self) -> list[int | None]:
+        """Um item por parágrafo do Qt (cada linha terminada com Enter). Recalculado só quando o texto muda."""
+        revisao = self.document().revision()
+        if self._numeros[0] != revisao:
+            self._numeros = revisao, numerar_linhas(self.document().toRawText().split("\u2029"))
+        return self._numeros[1]
+
+    def _conferir_numeros(self) -> None:
+        """O Qt só redesenha o trecho editado. Se uma linha deixou de ser vazia (ou passou a ser), os números de
+        baixo mudam também: aí a margem inteira é redesenhada."""
+        antes = self._numeros[1]
+        if self.mostrar_numeros and self.numeros() != antes:
+            self.viewport().update()
+
+    def _pintar_numeros(self) -> None:
+        numeros = self.numeros()
+        if not any(n is not None for n in numeros):
+            return
+        p = QPainter(self.viewport())
+        p.setFont(estudo.fonte(estudo.INTERFACE, 9.5))
+        p.setPen(QColor(self.tema.tinta_suave))
+        largura = estudo.MARGEM_PAGINA - 18              # cabe na margem da página: nenhuma área do texto é usada
+        deslocamento = self.verticalScrollBar().value()
+        layout = self.document().documentLayout()
+        bloco = self.cursorForPosition(QPoint(0, 0)).block()
+        altura = self.viewport().height()
+        while bloco.isValid():
+            area = layout.blockBoundingRect(bloco)
+            topo = area.top() - deslocamento
+            if topo > altura:
+                break
+            numero = numeros[bloco.blockNumber()] if bloco.blockNumber() < len(numeros) else None
+            linha = bloco.layout().lineAt(0) if bloco.layout().lineCount() else None
+            if numero is not None and linha is not None:
+                y = topo + linha.y()
+                p.drawText(QRectF(0, y, largura, linha.height()), Qt.AlignRight | Qt.AlignVCenter, str(numero))
+            bloco = bloco.next()
+        p.end()
 
     def resizeEvent(self, e):
         """Mantém no topo o trecho que estava lá. Quando uma coluna aparece ou some, as linhas mudam."""
@@ -777,11 +834,11 @@ class Janela(estudo.TelaEstudo):
         if self.preferencias.problema:
             self._avisar(self.preferencias.problema)
 
-    def trocar_documento(self, documento: Documento, titulo: str) -> None:
-        """Mostra outro roteiro na mesma janela (ex.: ao abrir outro projeto). O histórico é o do novo documento."""
+    def trocar_documento(self, documento: Documento) -> None:
+        """Mostra outro roteiro na mesma janela (ex.: ao abrir outro projeto). O histórico é o do novo documento.
+        O nome do roteiro é de quem chama, com `definir_titulo`."""
         self.veio.setFocus()                             # um card em foco poderia ter o mesmo ID no outro roteiro
         self.documento = documento
-        self.titulo.setText(titulo)
         self.veio.carregar(documento.estado.texto)
         for nome in LADOS:
             getattr(self, nome).sincronizar(())          # recria os cards: nada do roteiro anterior é reaproveitado
@@ -836,6 +893,10 @@ class Janela(estudo.TelaEstudo):
             item("Copiar trecho para a e&squerda", "Alt+Shift+1", lambda: self._copiar_para_lado("esquerda")),
             item("Copiar trecho para a d&ireita", "Alt+Shift+2", lambda: self._copiar_para_lado("direita"))]
         cards.addSeparator()
+        self.acao_numeros = self.menu_exibir.addAction("&Números das linhas")
+        self.acao_numeros.setCheckable(True)
+        self.acao_numeros.setChecked(self.veio.mostrar_numeros)
+        self.acao_numeros.toggled.connect(self._mostrar_numeros)
         self.acoes_card = [
             item("&Levar card ao texto", "Alt+Return", lambda: self._para_texto(copiar=False)),
             item("&Copiar card para o texto", "Alt+Shift+Return", lambda: self._para_texto(copiar=True)),
@@ -843,6 +904,10 @@ class Janela(estudo.TelaEstudo):
             item("Mover card para &baixo", "Alt+Down", lambda: self._reordenar(1)),
             item("&Apagar card", "Alt+Delete", self._apagar),
             item("C&ores do card…", "Alt+C", self._cores_do_card)]
+
+    def _mostrar_numeros(self, mostrar: bool) -> None:
+        self.veio.mostrar_numeros = mostrar
+        self.veio.viewport().update()
 
     def _card_em_foco(self) -> str | None:
         campo = QApplication.focusWidget()
