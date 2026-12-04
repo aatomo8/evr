@@ -1,0 +1,267 @@
+"""Testes 5 a 7 "sem interface" de docs/PROTOTIPO.md."""
+
+import os
+import random
+import stat
+import sys
+
+import pytest
+
+import arquivo as a
+from arquivo import ErroArquivo, FormatoDesconhecido
+from documento import Card, Documento, Estado
+
+EXEMPLO = Estado("TEXTO 🎬\n\n# Cards\n:::\nfim",
+                 (Card("e1", "A\n:::\nRESTO"), Card("e2", "::: ID\nB")),
+                 (Card("d1", "D"), Card("d2", "último")))
+
+MARKDOWN = r"""+++
+formato = "evr-experimental/1"
++++
+
+# Veio principal
+
+TEXTO 🎬
+
+\# Cards
+:::
+fim
+
+# Cards
+
+## esquerda
+
+:::: {.card #e1}
+A
+:::
+RESTO
+::::
+
+:::: {.card #e2}
+::: ID
+B
+::::
+
+## direita
+
+::: {.card #d1}
+D
+:::
+
+::: {.card #d2}
+último
+:::
+
+<!-- fim do roteiro EVR -->
+"""
+
+DIFICEIS = {
+    "vazio": "",
+    "só um espaço": " ",
+    "só quebras de linha": "\n\n\n",
+    "linhas em branco nas pontas": "\n\nx\n\n",
+    "espaços nas pontas": "  x\t ",
+    "emoji": "🎬👩🏽‍💻",
+    "acento combinado": "é é",
+    "espaço não separável": " x ",
+    "BOM no texto": "﻿x",
+    "separadores que splitlines() divide": "a\x0bb\x0cc\x1cd\x1de\x1ef\x85g",
+    "caractere nulo": "a\x00b",
+    "fechamento sem par": "A\n:::\nRESTO",
+    "abertura sem par": "::: ID\nA",
+    "abertura de card": "::: {.card #e1}\nA",
+    "muitos dois-pontos": "x\n::::::::::\n:::",
+    "dois-pontos fora do início": " :::::\nx ::::",
+    "título reservado": "# Cards",
+    "título reservado com barras": "\\# Cards\n\\\\# Cards\n\\\\\\# Cards",
+    "quase reservado": "# Cards \n # Cards\n\\ # Cards",
+    "outros títulos": "# Veio principal\n## esquerda\n## direita",
+    "marca de fim": a.FIM,
+    "cabeçalho": '+++\nformato = "x"\n+++',
+    "um arquivo inteiro": MARKDOWN,
+}
+
+
+# ====================================================================== 5 e 6. volta idêntico
+
+def test_formato_gravado_e_o_documentado():
+    """Uma mudança aqui muda o formato: exige nova versão."""
+    assert a.serializar(EXEMPLO) == MARKDOWN
+    assert a.interpretar(MARKDOWN) == EXEMPLO
+
+
+@pytest.mark.parametrize("nome", DIFICEIS)
+def test_caso_dificil_volta_identico(nome, tmp_path):
+    texto, destino = DIFICEIS[nome], tmp_path / "roteiro.md"
+    for estado in (Estado(texto),
+                   Estado("", (Card("e1", texto),)),
+                   Estado(texto, (Card("e1", texto), Card("e2", "x")), (Card("d1", texto), Card("d2", texto)))):
+        a.salvar(destino, estado)
+        assert a.abrir(destino) == estado
+
+
+@pytest.mark.parametrize("semente", range(5))
+def test_documentos_aleatorios_voltam_identicos(semente):
+    rnd = random.Random(semente)
+    linhas = [l for t in DIFICEIS.values() for l in t.split("\n")]
+
+    def texto():
+        return "\n".join(rnd.choices(linhas, k=rnd.randint(1, 8)))
+
+    for i in range(2_000):
+        ids = iter(range(100))
+        estado = Estado(texto(), *(tuple(Card(f"c{next(ids)}", texto()) for _ in range(rnd.randint(0, 4)))
+                                   for _ in range(2)))
+        assert a.interpretar(a.serializar(estado)) == estado, (semente, i)
+
+
+def test_card_esvaziado_na_edicao_volta_vazio(tmp_path):
+    destino = tmp_path / "roteiro.md"
+    doc = Documento(Estado("x", (Card("e1", "A"), Card("e2", "B"))))
+    doc.editar_card("e1", 0, 1, "")
+    a.salvar(destino, doc.estado)
+    assert a.abrir(destino) == doc.estado
+
+
+def test_mover_salvar_reabrir_e_continuar(tmp_path):
+    destino = tmp_path / "roteiro.md"
+    doc = Documento(Estado("antes\n::: ID\nmeio\n:::\ndepois"))
+    doc.mover_para_card(6, 18, "direita", 0)             # leva só a abertura: o fechamento fica no texto
+    a.salvar(destino, doc.estado)
+    reaberto = Documento(a.abrir(destino))
+    assert reaberto.estado == doc.estado
+    reaberto.mover_para_texto(reaberto.estado.direita[0].id, 6)
+    assert reaberto.estado.texto == "antes\n::: ID\nmeio\n:::\ndepois"
+
+
+@pytest.mark.parametrize("converter", [
+    lambda b: b.replace(b"\n", b"\r\n"), lambda b: b"\xef\xbb\xbf" + b, lambda b: b.removesuffix(b"\n"),
+], ids=["CRLF", "BOM", "sem a última quebra"])
+def test_aceita_mudancas_comuns_de_outros_editores(converter, tmp_path):
+    origem = tmp_path / "roteiro.md"
+    origem.write_bytes(converter(MARKDOWN.encode()))
+    assert a.abrir(origem) == EXEMPLO
+
+
+def test_editar_card_fora_do_app_nao_exige_a_menor_cerca():
+    editado = MARKDOWN.replace("A\n:::\nRESTO", "A\nRESTO")
+    assert a.interpretar(editado).esquerda[0] == Card("e1", "A\nRESTO")
+
+
+# ====================================================================== 7. recusa sem alterar o arquivo
+
+def test_todo_corte_e_recusado():
+    """Corta o arquivo em cada byte. Só pode faltar a última quebra de linha, que não é conteúdo."""
+    dados = MARKDOWN.encode()
+    for tamanho in range(len(dados) - 1):
+        with pytest.raises((ErroArquivo, UnicodeDecodeError)):
+            a.interpretar(dados[:tamanho].decode("utf-8-sig"))
+
+
+DANIFICADOS = {
+    "vazio": "",
+    "outro markdown": "# Título\n\nTexto\n",
+    "formato do PMT": '+++\nformato = "pmt-roteiro-longo/1"\n+++\n\n# Veio principal\n\nTexto\n\n# Cards\n',
+    "versão futura": MARKDOWN.replace("experimental/1", "experimental/2"),
+    "campo desconhecido": MARKDOWN.replace('/1"\n', '/1"\ncampo = 1\n', 1),
+    "sem título do texto": MARKDOWN.replace("# Veio principal\n", "", 1),
+    "título reservado solto no texto": MARKDOWN.replace("\\# Cards", "# Cards"),
+    "sem separador antes dos cards": MARKDOWN.replace("fim\n\n# Cards", "fim\n# Cards"),
+    "lado renomeado": MARKDOWN.replace("## esquerda", "## outro"),
+    "lados trocados": MARKDOWN.replace("## esquerda", "##").replace("## direita", "## esquerda"),
+    "sem o segundo lado": MARKDOWN.replace("## direita\n\n", ""),
+    "card sem fechamento": MARKDOWN.replace("último\n:::", "último"),
+    "fechamento de outro tamanho": MARKDOWN.replace("último\n:::", "último\n::::"),
+    "fechamento com espaço": MARKDOWN.replace("último\n:::", "último\n::: "),
+    "card sem ID": MARKDOWN.replace(" #d1", ""),
+    "ID inválido": MARKDOWN.replace("#d1", "#d 1"),
+    "ID repetido": MARKDOWN.replace("#d1", "#e1"),
+    "card sem linhas": MARKDOWN.replace("#d1}\nD\n", "#d1}\n"),
+    "texto entre cards": MARKDOWN.replace("::: {.card #d2}", "solto\n::: {.card #d2}"),
+    "conteúdo depois do fim": MARKDOWN + "sobra\n",
+    "fim repetido": MARKDOWN + a.FIM + "\n",
+    "caractere inválido": MARKDOWN.replace("TEXTO", "TEXTO\ufdd0", 1),
+}
+
+
+@pytest.mark.parametrize("nome", DANIFICADOS)
+def test_arquivo_danificado_e_recusado_e_nunca_sobrescrito(nome, tmp_path):
+    destino, dados = tmp_path / "roteiro.md", DANIFICADOS[nome].encode()
+    assert DANIFICADOS[nome] != MARKDOWN
+    destino.write_bytes(dados)
+    with pytest.raises(ErroArquivo):
+        a.abrir(destino)
+    with pytest.raises(ErroArquivo):
+        a.salvar(destino, EXEMPLO)
+    assert destino.read_bytes() == dados
+    assert os.listdir(tmp_path) == ["roteiro.md"]
+
+
+def test_arquivo_que_nao_e_utf8_e_recusado_e_nunca_sobrescrito(tmp_path):
+    destino, dados = tmp_path / "roteiro.md", MARKDOWN.encode("utf-16")
+    destino.write_bytes(dados)
+    with pytest.raises(ErroArquivo):
+        a.abrir(destino)
+    with pytest.raises(ErroArquivo):
+        a.salvar(destino, EXEMPLO)
+    assert destino.read_bytes() == dados
+
+
+@pytest.mark.parametrize("nome", ["versão futura", "formato do PMT", "outro markdown"])
+def test_formato_desconhecido_tem_erro_proprio(nome):
+    with pytest.raises(FormatoDesconhecido):
+        a.interpretar(DANIFICADOS[nome])
+
+
+INGRAVAVEIS = {
+    "quebra fora do padrão": Estado("a\r\nb"),
+    "unicode inválido": Estado("", (Card("e1", "\ud83c"),)),
+    "caractere inválido": Estado("a\ufdd1b"),
+    "ID repetido": Estado("", (Card("x", "A"),), (Card("x", "B"),)),
+    "ID inválido": Estado("", (Card("a}\n:::", "A"),)),
+    "ID vazio": Estado("", (Card("", "A"),)),
+}
+
+
+@pytest.mark.parametrize("nome", INGRAVAVEIS)
+def test_estado_invalido_nao_substitui_o_arquivo(nome, tmp_path):
+    destino = tmp_path / "roteiro.md"
+    a.salvar(destino, EXEMPLO)
+    with pytest.raises(ErroArquivo):
+        a.salvar(destino, INGRAVAVEIS[nome])
+    assert destino.read_bytes() == MARKDOWN.encode()
+
+
+def test_conteudo_que_nao_volta_identico_nao_e_gravado(tmp_path, monkeypatch):
+    destino = tmp_path / "roteiro.md"
+    a.salvar(destino, EXEMPLO)
+    monkeypatch.setattr(a, "_cerca", lambda _texto: ":::")     # simula um defeito no delimitador
+    with pytest.raises(ErroArquivo):
+        a.salvar(destino, EXEMPLO)
+    assert destino.read_bytes() == MARKDOWN.encode()
+
+
+@pytest.mark.parametrize("funcao", ["fsync", "replace"])
+def test_falha_ao_gravar_mantem_o_anterior_e_nao_deixa_sobras(funcao, tmp_path, monkeypatch):
+    destino = tmp_path / "roteiro.md"
+    a.salvar(destino, EXEMPLO)
+
+    def falhar(*_):
+        raise OSError("falha simulada")
+
+    monkeypatch.setattr(a.os, funcao, falhar)
+    with pytest.raises(OSError, match="falha simulada"):
+        a.salvar(destino, Estado("novo"))
+    assert destino.read_bytes() == MARKDOWN.encode()
+    assert os.listdir(tmp_path) == ["roteiro.md"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="permissões e links do POSIX")
+def test_salvar_mantem_as_permissoes_e_o_link(tmp_path):
+    real, link = tmp_path / "real.md", tmp_path / "link.md"
+    a.salvar(real, EXEMPLO)
+    real.chmod(0o640)
+    link.symlink_to(real)
+    a.salvar(link, Estado("novo"))
+    assert link.is_symlink() and a.abrir(real) == Estado("novo")
+    assert stat.S_IMODE(real.stat().st_mode) == 0o640
