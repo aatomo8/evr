@@ -20,8 +20,8 @@
 | 4. Arrastar e soltar, incluindo tirar um trecho do card | Pronta; falta testar com mouse e touchpad reais |
 | 5. Medição e uso real | Medida e **reprovada no desempenho**; falta o uso real |
 
-Última execução completa: **508 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. **Nada foi commitado**: o repositório ainda não tem commits, e os
-arquivos existem só neste computador. O protótipo não salva roteiros.
+Última execução completa: **508 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. O trabalho foi commitado em 04/12/2026, mas o repositório ainda não
+tem remoto: os arquivos existem só neste computador. O protótipo não salva roteiros.
 
 ## Próximos passos, em ordem
 
