@@ -7,8 +7,9 @@
 
 **Decisões mais recentes do usuário:**
 
-- **Direção do produto (04/12):** primeiro o básico, um editor de texto para roteiristas; depois, extensões para
-  cinema e séries, TV, IA e transcrição por voz.
+- **Direção do produto (04/12):** primeiro o básico, um editor de texto para roteiristas: veio principal, cards e
+  marcações no texto, como no PMT-cross (o roteiro de uma pessoa falando). **TV virou extensão**, como séries e
+  cinema, IA e transcrição por voz. Cada gênero acrescenta elementos próprios (apresentadores e falas; personas).
 - **Projetos e salvamento automático (04/12, implementados no protótipo):** modelo híbrido, como o "hot exit" do
   Sublime Text. Detalhes em [PROTOTIPO.md](PROTOTIPO.md#projetos-e-salvamento-automático).
 - **Cores personalizadas (04/12, implementadas no protótipo):** perfis globais com fundo, texto e negrito; cada card

@@ -1,6 +1,7 @@
 # EVR
 
-Editor de roteiros falados longos e de programas de TV. O roteiro fica no **veio principal**; o que está fora
+Editor de texto para roteiristas. O núcleo atende o roteiro falado: uma pessoa falando, com marcações no texto. Os
+outros gêneros (TV, séries, cinema) vêm como extensões. O roteiro fica no **veio principal**; o que está fora
 dele, mas é importante demais para apagar, fica guardado em **cards**.
 Extensível por pacotes (Windows · Linux · macOS).
 
@@ -12,7 +13,10 @@ Extensível por pacotes (Windows · Linux · macOS).
 ## Decidido
 
 - **Nome:** EVR.
-- **Público:** quem escreve roteiros falados longos e roteiros de programas de TV.
+- **Público:** roteiristas. O núcleo atende quem escreve roteiros falados longos; os outros gêneros vêm como
+  extensões.
+- **Núcleo (o básico):** o veio principal com os cards e as **marcações no texto**, como no PMT-cross: etiquetas com
+  legenda e cor, aplicadas a trechos do texto e dos cards. É o roteiro de uma pessoa falando.
 - **Foco:** organizar ideias em cards.
 - **Card:** texto que não está no veio principal, mas é importante o suficiente para não ser apagado.
 - **Dois lados:** esquerda e direita são espaços livres para separar os cards. Quem escreve decide o que cada lado
@@ -38,9 +42,11 @@ Extensível por pacotes (Windows · Linux · macOS).
 - **Etiqueta no card:** uma faixa colorida na borda, sem o nome. O papel fica livre para as cores do card.
 - **Sem botão "Novo card":** os cards nascem de trechos do roteiro ou de outros cards. Um trecho selecionado em um
   card e levado para fora dele vira um novo card.
-- **Extensões:** o editor pode receber novos recursos por pacotes. **Primeiro o básico:** um editor de texto para
-  roteiristas, completo sem extensões. Depois, como extensões: roteiro de cinema e séries, roteiro de TV, IA e
-  transcrição por voz.
+- **Extensões:** o editor pode receber novos recursos por pacotes. **Primeiro o básico**, completo sem extensões.
+  Depois, cada gênero é uma extensão que acrescenta elementos próprios ao roteiro:
+  - **TV:** os apresentadores e o que cada um fala.
+  - **Séries e cinema:** o roteiro principal, com o registro das personas de cada personagem.
+  - **IA** e **transcrição por voz**.
 - **Projeto:** um projeto é um arquivo de roteiro. Um projeto novo nasce na pasta oculta do app (AppData no Windows,
   Application Support no macOS, `~/.local/share` no Linux) e é salvo sozinho. Arquivo → Salvar como o leva para
   qualquer pasta, e o salvamento automático passa a gravar lá. Ao abrir, o EVR reabre o último projeto.
@@ -77,7 +83,7 @@ principal enxuto e encontra, quando precisar, tudo o que decidiu guardar.
 - **Apagar é diferente de guardar:** um card apagado pode ser recuperado, mesmo depois de reabrir o roteiro,
   até ser excluído definitivamente.
 - **Cards de qualquer tamanho:** o texto longo rola dentro do card, que pode ser ampliado até a altura do lado.
-- **Estrutura de TV:** títulos e etiquetas organizam o veio principal; os cards não definem a ordem do programa.
+- **Ordem do roteiro:** títulos e marcações organizam o veio principal; os cards não definem a ordem do texto.
 
 ## Primeira versão (proposta)
 
@@ -99,12 +105,12 @@ principal enxuto e encontra, quando precisar, tudo o que decidiu guardar.
 - Um arquivo por roteiro
 - Importação de `pmt-roteiro-longo/1`
 - Exportação em Markdown só do veio principal; incluir os cards é uma opção
-- Modelos simples para roteiro falado e programa de TV
+- Modelo simples para roteiro falado
 
 **Fica fora**
 
 - Quadro em que os cards formam a sequência do roteiro
-- Roteiro de cinema ou série de ficção, com formatação e paginação próprias
+- Roteiro de TV, de cinema ou de série, com elementos, formatação e paginação próprios (extensões)
 - Roteiro em duas colunas (vídeo e áudio)
 - Colaboração em tempo real, comentários e aprovação
 - Controle do programa ao vivo e integração com sistemas de redação ou de exibição
@@ -123,7 +129,7 @@ Alguém do público consegue, sem ajuda:
 5. Exportar o roteiro sem incluir cards por engano.
 6. Recuperar o trabalho depois de um encerramento inesperado.
 
-O fluxo precisa ser testado com um roteiro falado longo **e** um programa de TV.
+O fluxo precisa ser testado com um roteiro falado longo. Os gêneros das extensões são testados com elas.
 
 ## Princípios
 
@@ -146,6 +152,7 @@ O fluxo precisa ser testado com um roteiro falado longo **e** um programa de TV.
 | Largura do veio | Guardada no arquivo como proporção, como no PMT; no protótipo, vale só até fechar |
 | Histórico | Mover entre texto e card é uma única operação do documento, e não duas mudanças na interface |
 | API de extensões | Extensões recebem uma cópia do estado e devolvem operações; nunca acessam objetos da interface |
+| Elementos de extensões | Um gênero acrescenta elementos ao roteiro (apresentadores e falas, personas). O núcleo e o formato precisam reservar espaço para eles **antes** de o formato ser fechado, para não exigir migração a cada extensão |
 | Extensões | Sem código (TOML) e em Python |
 | Isolamento | Processo separado antes de abrir um catálogo público. Protege de travamentos; **não é uma sandbox** |
 
@@ -166,7 +173,9 @@ O fluxo precisa ser testado com um roteiro falado longo **e** um programa de TV.
 - [ ] Se o card guarda o lugar de onde saiu
 - [ ] Se os cards pertencem a um roteiro ou podem ser usados em vários
 - [ ] Como guardar cards apagados e quando excluí-los definitivamente
-- [ ] Tipo de programa de TV atendido primeiro
+- [ ] Qual extensão de gênero vem primeiro (TV, séries ou cinema) e que tipo de programa de TV
+- [ ] Marcações: por blocos de linhas, como no PMT, ou em qualquer trecho, até no meio de uma linha
+- [ ] Como os elementos de uma extensão ficam no arquivo (por exemplo, falas ligadas a um apresentador)
 - [ ] Trabalho individual ou em equipe na primeira versão
 - [ ] Formatos de entrega além de Markdown (por exemplo, PDF ou DOCX)
 - [ ] Referências: o que aproveitar de cada uma e o que evitar
