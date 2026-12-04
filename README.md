@@ -38,7 +38,15 @@ Extensível por pacotes (Windows · Linux · macOS).
 - **Etiqueta no card:** uma faixa colorida na borda, sem o nome. O papel fica livre para as cores do card.
 - **Sem botão "Novo card":** os cards nascem de trechos do roteiro ou de outros cards. Um trecho selecionado em um
   card e levado para fora dele vira um novo card.
-- **Extensões:** o editor pode receber novos recursos por pacotes.
+- **Extensões:** o editor pode receber novos recursos por pacotes. **Primeiro o básico:** um editor de texto para
+  roteiristas, completo sem extensões. Depois, como extensões: roteiro de cinema e séries, roteiro de TV, IA e
+  transcrição por voz.
+- **Projeto:** um projeto é um arquivo de roteiro. Um projeto novo nasce na pasta oculta do app (AppData no Windows,
+  Application Support no macOS, `~/.local/share` no Linux) e é salvo sozinho. Arquivo → Salvar como o leva para
+  qualquer pasta, e o salvamento automático passa a gravar lá. Ao abrir, o EVR reabre o último projeto.
+- **Salvamento automático:** em segundo plano, depois de uma pausa na escrita ou a cada 30 s sem pausa, e ao fechar.
+  Nunca grava por cima de uma mudança feita por outro programa, impede abrir o mesmo projeto em duas janelas e
+  guarda cópias de segurança.
 - **Repositório:** próprio, separado do PMT.
 
 ## Visão (proposta)

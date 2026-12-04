@@ -295,6 +295,33 @@ avisar e oferecer a divisão. Com 200 cards, criar só os visíveis.
   antes de incluir a extração de trechos.
 - Nesse método, Ctrl+Z logo depois de `´` vira `ź`, antes de chegar ao EVR. O texto entra no histórico normalmente.
 
+### Projetos e salvamento automático
+
+Pedido do usuário em 04/12/2026. Modelo híbrido, como o "hot exit" do Sublime Text: o projeto nasce na pasta oculta e
+é salvo sozinho; "Salvar como" o leva para qualquer lugar. **Com isso, o protótipo passa a gravar arquivos de
+verdade:** o formato ainda é experimental e vai precisar de migração.
+
+- `uv run evr.py` reabre o último projeto ou, na primeira vez, cria "Sem título". `uv run janela.py` continua só
+  com o exemplo, sem salvar.
+- **Arquivo:** Novo projeto (pede o nome), Abrir projeto, Abrir recente, Salvar agora e Salvar como.
+- **Pasta oculta** (`QStandardPaths.AppDataLocation`): `projetos/`, `copias/`, `travas/` e `recentes.json`. Os nomes
+  de arquivo são válidos nos três sistemas (caracteres e nomes reservados do Windows).
+- **Salvamento:** em uma thread, 2 s depois da última mudança ou a cada 30 s sem pausa, sempre com o estado mais
+  recente. Fechar, trocar de projeto e criar um novo gravam antes; se falhar, a pessoa escolhe entre Salvar como,
+  gravar por cima (só em mudança externa), descartar ou cancelar.
+- **Mudança externa:** se o arquivo no disco não for o último que o EVR leu ou gravou, o salvamento automático para e
+  avisa. Nada é gravado por cima sem confirmação.
+- **Trava:** `QLockFile` impede abrir o mesmo projeto em duas janelas do mesmo computador. A trava de um EVR que
+  caiu é removida ao abrir de novo (verificado).
+- **Cópias de segurança:** antes de substituir o arquivo, no máximo uma a cada 10 minutos, até 20 por projeto. Ao
+  sair da pasta oculta, o arquivo antigo também vira cópia; ao gravar por cima de outro arquivo, ele também.
+- **Testes:** 38 novos, incluindo o salvamento real em segundo plano. Teste de fumaça do `evr.py` em uma pasta
+  temporária: abrir, digitar, salvar sozinho, fechar e reabrir.
+- **Limites:** a trava não protege entre computadores (por exemplo, o mesmo arquivo em uma pasta sincronizada aberto
+  em dois). Entre ler o arquivo para conferir e trocá-lo, outro programa ainda pode gravar; a janela é de
+  milissegundos. Encerrar o processo à força perde até 30 s de escrita. Não testado no Windows nem no macOS: os
+  caminhos vêm do Qt, mas precisam ser conferidos lá.
+
 ### Cores personalizadas
 
 Pedido do usuário em 04/12/2026, implementado antes de resolver o desempenho.

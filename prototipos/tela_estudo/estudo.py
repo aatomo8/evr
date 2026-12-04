@@ -637,11 +637,12 @@ class TelaEstudo(QWidget):
             return m
 
         arquivo = menu("&Arquivo")
-        item(arquivo, "&Novo roteiro", padrao.New)
-        item(arquivo, "&Abrir…", padrao.Open)
+        self.menu_arquivo = arquivo
+        self.acao_novo = item(arquivo, "&Novo roteiro", padrao.New)
+        self.acao_abrir = item(arquivo, "&Abrir…", padrao.Open)
         arquivo.addSeparator()
-        item(arquivo, "&Salvar", padrao.Save)
-        item(arquivo, "Salvar &como…", "Ctrl+Shift+S")
+        self.acao_salvar = item(arquivo, "&Salvar", padrao.Save)
+        self.acao_salvar_como = item(arquivo, "Salvar &como…", "Ctrl+Shift+S")
         arquivo.addSeparator()
         self.acao_sair = item(arquivo, "Sai&r", "Ctrl+Q", self.close)
 

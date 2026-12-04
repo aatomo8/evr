@@ -207,6 +207,7 @@ class Documento:
         self._feitos: list[Passo] = []
         self._desfeitos: list[Passo] = []
         self._digitando = False                          # a próxima digitação pode continuar o último passo
+        self.ao_mudar: Callable[[], None] | None = None  # avisado depois de cada mudança (ex.: salvar)
 
     @property
     def estado(self) -> Estado:
@@ -325,6 +326,7 @@ class Documento:
         self._estado = _aplicar(self._estado, inverso)   # se falhar, as pilhas continuam intactas
         self._desfeitos.append(self._feitos.pop())
         self._digitando = False
+        self._avisar()
         return inverso
 
     def refazer(self) -> Passo:
@@ -334,6 +336,7 @@ class Documento:
         self._estado = _aplicar(self._estado, passo)
         self._feitos.append(self._desfeitos.pop())
         self._digitando = False
+        self._avisar()
         return passo
 
     # ------------------------------------------------------------------ interno
@@ -347,7 +350,12 @@ class Documento:
             self._feitos.append(passo)
         self._desfeitos.clear()
         self._digitando = digitacao
+        self._avisar()
         return passo
+
+    def _avisar(self) -> None:
+        if self.ao_mudar is not None:
+            self.ao_mudar()
 
     def _trecho(self, inicio: int, fim: int) -> str:
         return self._fatia(self._estado.texto, inicio, fim)

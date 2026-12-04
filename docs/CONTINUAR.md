@@ -7,6 +7,10 @@
 
 **Decisões mais recentes do usuário:**
 
+- **Direção do produto (04/12):** primeiro o básico, um editor de texto para roteiristas; depois, extensões para
+  cinema e séries, TV, IA e transcrição por voz.
+- **Projetos e salvamento automático (04/12, implementados no protótipo):** modelo híbrido, como o "hot exit" do
+  Sublime Text. Detalhes em [PROTOTIPO.md](PROTOTIPO.md#projetos-e-salvamento-automático).
 - **Cores personalizadas (04/12, implementadas no protótipo):** perfis globais com fundo, texto e negrito; cada card
   pode ter cores próprias **por perfil**; a etiqueta do card virou faixa. O negrito vale para todo o texto e é só de
   exibição. Detalhes em [PROTOTIPO.md](PROTOTIPO.md#cores-personalizadas).
@@ -24,7 +28,7 @@
 | 4. Arrastar e soltar, incluindo tirar um trecho do card | Pronta; falta testar com mouse e touchpad reais |
 | 5. Medição e uso real | Medida e **reprovada no desempenho**; falta o uso real |
 
-Última execução completa: **564 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. O trabalho foi commitado em 04/12/2026, mas o repositório ainda não
+Última execução completa: **602 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. O trabalho foi commitado em 04/12/2026, mas o repositório ainda não
 tem remoto: os arquivos existem só neste computador. O protótipo não salva roteiros.
 
 ## Próximos passos, em ordem
@@ -65,7 +69,8 @@ tem remoto: os arquivos existem só neste computador. O protótipo não salva ro
 Na pasta `prototipos/mover_desfazer/`:
 
 ```bash
-uv run janela.py
+uv run evr.py                # com projetos: reabre o último e salva sozinho
+uv run janela.py             # só o exemplo, sem salvar nada
 QT_QPA_PLATFORM=offscreen uv run --no-project --python 3.12 --with pytest --with PySide6-Essentials==6.12.0 pytest -q
 ```
 

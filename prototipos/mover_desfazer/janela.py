@@ -2,7 +2,9 @@
 # requires-python = ">=3.12"
 # dependencies = ["PySide6-Essentials==6.12.0"]
 # ///
-"""Etapas 3 e 4 do protótipo: o editor e os cards ligados ao documento, pelo teclado ou com o mouse. Nada é salvo.
+"""Etapas 3 e 4 do protótipo: o editor e os cards ligados ao documento, pelo teclado ou com o mouse.
+
+Rodado direto, abre só o exemplo e nada é salvo. Para projetos e salvamento automático: uv run evr.py
 
     uv run janela.py                texto de exemplo
     uv run janela.py --vazio        roteiro vazio
@@ -740,6 +742,8 @@ class Janela(estudo.TelaEstudo):
 
     passo_aplicado = Signal()
 
+    # Chamada antes de fechar; devolve se pode fechar (ex.: o controle de projetos grava o roteiro).
+    ao_fechar: Callable[[], bool] | None = None
     # Pergunta as cores; os testes trocam por uma resposta pronta.
     pedir_cores: Callable[..., cores_dialogo.Resposta | None] = staticmethod(cores_dialogo.perguntar)
 
@@ -772,6 +776,26 @@ class Janela(estudo.TelaEstudo):
         self._atualizar_acoes()
         if self.preferencias.problema:
             self._avisar(self.preferencias.problema)
+
+    def trocar_documento(self, documento: Documento, titulo: str) -> None:
+        """Mostra outro roteiro na mesma janela (ex.: ao abrir outro projeto). O histórico é o do novo documento."""
+        self.veio.setFocus()                             # um card em foco poderia ter o mesmo ID no outro roteiro
+        self.documento = documento
+        self.titulo.setText(titulo)
+        self.veio.carregar(documento.estado.texto)
+        for nome in LADOS:
+            getattr(self, nome).sincronizar(())          # recria os cards: nada do roteiro anterior é reaproveitado
+        self._sincronizar_cards()
+        for nome in LADOS:
+            getattr(self, nome).rolagem.verticalScrollBar().setValue(0)
+        self._avisar(self.AVISO)
+        self._atualizar_acoes()
+
+    def closeEvent(self, e):
+        if self.ao_fechar is not None and not self.ao_fechar():
+            e.ignore()
+            return
+        super().closeEvent(e)
 
     def _ligar_editor(self, editor: EdicaoLigada) -> None:
         editor.ao_avisar = self._avisar
@@ -1232,7 +1256,8 @@ def pasta_preferencias() -> Path:
 
 
 def main() -> int:
-    opcoes = argparse.ArgumentParser(description="Protótipo do editor EVR (nada é salvo)")
+    opcoes = argparse.ArgumentParser(description="Protótipo do editor EVR, só com o exemplo (nada é salvo; para "
+                                                 "usar projetos: uv run evr.py)")
     opcoes.add_argument("--vazio", action="store_true", help="começa com um roteiro vazio")
     args = opcoes.parse_args()
     app = QApplication(sys.argv[:1])
