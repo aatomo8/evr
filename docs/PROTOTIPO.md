@@ -295,6 +295,24 @@ avisar e oferecer a divisão. Com 200 cards, criar só os visíveis.
   antes de incluir a extração de trechos.
 - Nesse método, Ctrl+Z logo depois de `´` vira `ź`, antes de chegar ao EVR. O texto entra no histórico normalmente.
 
+### Cores personalizadas
+
+Pedido do usuário em 04/12/2026, implementado antes de resolver o desempenho.
+
+- **Perfis** (Exibir → Cor do tema): fundo, texto e negrito. Novo, editar, excluir e **Próximo perfil (F9)**. Claro e
+  Escuro podem ser ajustados e restaurados. As outras cores da tela são misturas do fundo com o texto
+  (`aparencia.cores_da_tela`). Ficam em `~/.config/EVR-prototipo/perfis.json`; um arquivo ilegível é renomeado, e
+  nunca sobrescrito. O protótipo agora abre no último perfil escolhido.
+- **Cores do card** (Editar → Cards → Cores do card, `Alt+C`): valem só para o perfil atual; "Seguir o perfil" as
+  remove. Cada mudança é um passo do histórico. O card movido inteiro mantém as cores; um trecho tirado dele vira
+  um card sem cores próprias. Levar o card ao texto descarta as cores, e desfazer as recupera.
+- **Formato:** `evr-experimental/2`, com `cor-PERFIL="#FUNDO #TEXTO PESO"` na abertura do card. A versão 1 ainda é
+  aberta.
+- O diálogo mostra o contraste (WCAG) e avisa abaixo de 4,5:1, sem impedir.
+- **Limites:** os perfis criados existem só neste computador. Em outro, as cores dos cards nesses perfis ficam no
+  arquivo, mas não aparecem. Excluir um perfil também não apaga essas cores. Trocar o negrito do roteiro reorganiza
+  o texto inteiro, o que, com 50 mil palavras, pode levar algumas centenas de milissegundos (não medido).
+
 ### Etapa 4: arrastar e soltar
 
 - Dá para arrastar um trecho ou card para o roteiro ou para as colunas. Ctrl copia, exceto de uma coluna para outra,

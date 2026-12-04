@@ -7,6 +7,9 @@
     uv run janela.py                texto de exemplo
     uv run janela.py --vazio        roteiro vazio
 
+Os perfis de cor ficam nas preferências deste computador (Exibir → Cor do tema). As cores próprias de um card
+(Editar → Cards → Cores do card) ficam no documento, uma por perfil, e entram no histórico.
+
 Digitar, colar e recortar mudam primeiro a tela. Em seguida, o texto completo da tela é comparado com o do
 documento, e a diferença vira uma operação. Assim, nenhum caminho de edição do Qt fica fora do histórico. Mover,
 desfazer e refazer seguem o sentido contrário: mudam o documento, e a tela aplica o passo devolvido.
@@ -20,19 +23,26 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QElapsedTimer, QEvent, QMimeData, QPoint, QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QDrag, QKeySequence, QPainter, QPen, QTextBlockFormat, QTextCursor
-from PySide6.QtWidgets import QApplication, QFrame, QMenu, QPlainTextEdit, QTextEdit
+from PySide6.QtCore import QElapsedTimer, QEvent, QMimeData, QPoint, QPointF, QStandardPaths, Qt, QTimer, Signal
+from PySide6.QtGui import (QAction, QActionGroup, QColor, QDrag, QKeySequence, QPainter, QPen, QTextBlockFormat,
+                           QTextCursor)
+from PySide6.QtWidgets import QApplication, QFrame, QMenu, QMessageBox, QPlainTextEdit, QTextEdit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tela_estudo"))
 
 import estudo  # noqa: E402
+import aparencia as ap  # noqa: E402
+import cores_dialogo  # noqa: E402
+from aparencia import Cores, ErroCores, Perfil, Preferencias  # noqa: E402
 from arrastar import DESLOCAMENTO_IMAGEM, Arrasto, Lupa, RolagemNasBordas, imagem  # noqa: E402
 from documento import (LADOS, Card, Documento, ErroOperacao, Estado, Passo, TrocaCard, TrocaTexto,  # noqa: E402
                        normalizar)
 
+TAMANHO_VEIO, TAMANHO_CARD = 14, 11
+PESO_NORMAL, PESO_NEGRITO = 400, 700
 PAUSA_MS = 1000                          # depois desta pausa, a digitação começa outro passo
 SEQUENCIAS_DO_MENU = (QKeySequence.StandardKey.Undo, QKeySequence.StandardKey.Redo)
 
@@ -89,6 +99,28 @@ def diferenca(antes: str, depois: str, cursor: int, selecao: tuple[int, int] = (
     sufixo = _sufixo_comum(antes, depois, min(len(antes), len(depois) - cursor))
     prefixo = _prefixo_comum(antes, depois, min(len(antes), len(depois)) - sufixo)
     return prefixo, len(antes) - sufixo, depois[prefixo:len(depois) - sufixo]
+
+
+def tema_do_perfil(perfil: Perfil) -> estudo.Tema:
+    """Claro e Escuro com as cores padrão usam o tema desenhado à mão; os demais são calculados."""
+    padrao = ap.PADRAO.get(perfil.id)
+    if padrao is not None and (perfil.cores.fundo, perfil.cores.texto) == (padrao.cores.fundo, padrao.cores.texto):
+        return estudo.CLARO if perfil.id == ap.CLARO else estudo.ESCURO
+    base = estudo.CLARO if ap.luminancia(perfil.cores.fundo) > 0.18 else estudo.ESCURO
+    return estudo.Tema(**ap.cores_da_tela(perfil.cores), papeis={**base.papeis, "": ap.papel_do_card(perfil.cores)},
+                       faixas=base.faixas)
+
+
+def tema_do_card(tema: estudo.Tema, cores: Cores) -> estudo.Tema:
+    """O tema da janela, com o papel e o texto escolhidos para o card."""
+    return replace(tema, papeis={**tema.papeis, "": cores.fundo}, tinta=cores.texto,
+                   tinta_suave=ap.misturar(cores.texto, cores.fundo, 0.40),
+                   selecao=ap.misturar(cores.fundo, cores.texto, 0.30))
+
+
+def _peso(fonte) -> int:
+    peso = fonte.weight()
+    return int(getattr(peso, "value", peso))             # no PySide6, o peso é um enum
 
 
 def copiando(evento) -> bool:
@@ -508,6 +540,29 @@ class CampoEditavel(EdicaoLigada, estudo.TextoCard):
 class RecorteEditavel(estudo.Recorte):
     TIPO_CAMPO = CampoEditavel
 
+    _aparencia: tuple | None = None
+
+    def definir_aparencia(self, tema: estudo.Tema, cores: Cores | None, negrito: bool) -> None:
+        """`cores=None`: o card segue o perfil. Só refaz o que mudou: com muitos cards, trocar de perfil é comum."""
+        chave = (tema, cores, negrito)
+        if chave == self._aparencia:
+            return
+        anterior, self._aparencia = self._aparencia, chave
+        self.tema = tema_do_card(tema, cores) if cores is not None else tema
+        if cores is None:
+            self.campo.setStyleSheet("")
+        else:
+            selecao = self.tema.selecao
+            self.campo.setStyleSheet(f"QPlainTextEdit {{ color: {cores.texto}; selection-background-color: {selecao};"
+                                     f" selection-color: {cores.texto}; }}")
+        if anterior is None or anterior[2] != negrito:
+            self.campo.setFont(estudo.fonte(estudo.LEITURA, TAMANHO_CARD, PESO_NEGRITO if negrito else PESO_NORMAL))
+            self._dispor()                               # o negrito ocupa mais espaço: a altura pode mudar
+        self.update()
+
+    def aplicar_tema(self, tema: estudo.Tema) -> None:
+        """Quem decide a aparência é `definir_aparencia`, que considera as cores próprias do card."""
+
     def definir_texto(self, texto: str) -> bool:
         """Acompanha o documento. Devolve se o texto mudou, o que pode mudar também a altura do card."""
         if texto == self.texto:
@@ -527,6 +582,8 @@ class LadoVivo(estudo.Lado):
     ao_criar_campo: Callable[[str, CampoEditavel], None] | None = None
     arrasto_de: Callable[[QMimeData], Arrasto | None] = staticmethod(lambda _dados: None)
     ao_soltar: Callable[[str, int, bool], None] | None = None
+    # O tema, as cores próprias (ou None) e o negrito com que o card deve aparecer.
+    aparencia_de: Callable[[Card], tuple[estudo.Tema, Cores | None, bool]] | None = None
 
     def __init__(self, nome: str, _exemplos: list[tuple[str, str]], tema: estudo.Tema):
         super().__init__(nome, [], tema)
@@ -647,6 +704,8 @@ class LadoVivo(estudo.Lado):
                     self.ao_criar_campo(card.id, recorte.campo)
             elif recorte.definir_texto(card.texto) and recorte.campo.hasFocus():
                 QTimer.singleShot(0, recorte, lambda r=recorte: self.mostrar_cursor(r))
+            if self.aparencia_de:
+                recorte.definir_aparencia(*self.aparencia_de(card))
             self.recortes.append(recorte)
             if self.itens.indexOf(recorte) != i:
                 self.itens.removeWidget(recorte)
@@ -655,6 +714,12 @@ class LadoVivo(estudo.Lado):
             self.itens.removeWidget(recorte)
             recorte.hide()
             recorte.deleteLater()
+
+    def reaplicar_aparencia(self) -> None:
+        """Depois de mudar o perfil: os cards não mudaram, mas a forma de mostrá-los sim."""
+        if self.aparencia_de:
+            for recorte, card in zip(self.recortes, self._cards):
+                recorte.definir_aparencia(*self.aparencia_de(card))
 
     def mostrar_cursor(self, recorte: estudo.Recorte) -> None:
         """Enquanto se escreve, o card cresce; a lista rola para o cursor não sair da tela."""
@@ -675,9 +740,14 @@ class Janela(estudo.TelaEstudo):
 
     passo_aplicado = Signal()
 
-    def __init__(self, documento: Documento, escolha_tema: str = estudo.TEMA_INICIAL):
+    # Pergunta as cores; os testes trocam por uma resposta pronta.
+    pedir_cores: Callable[..., cores_dialogo.Resposta | None] = staticmethod(cores_dialogo.perguntar)
+
+    def __init__(self, documento: Documento, preferencias: Preferencias | None = None):
         self.documento = documento
-        super().__init__(escolha_tema)
+        self.preferencias = preferencias if preferencias is not None else Preferencias()
+        self.perfil = self.preferencias.perfil_atual(estudo.sistema_claro())
+        super().__init__(estudo.TEMA_INICIAL)
         self.setWindowTitle("EVR (protótipo)")
         self.veio.ao_editar = self._editado
         self._ligar_editor(self.veio)
@@ -691,12 +761,17 @@ class Janela(estudo.TelaEstudo):
             lado.arrasto_de = self._arrasto_de
             lado.ao_soltar = self._soltar_no_lado
             lado.ao_criar_campo = self._ligar_campo
+            lado.aparencia_de = self._aparencia_do_card
         self.veio.carregar(documento.estado.texto)
         self._ligar_menu()
+        self._montar_menu_cor()
+        self._atualizar_tema()
         QApplication.instance().focusChanged.connect(self._atualizar_acoes)
         self.veio.selectionChanged.connect(self._atualizar_acoes)
         self._sincronizar_cards()
         self._atualizar_acoes()
+        if self.preferencias.problema:
+            self._avisar(self.preferencias.problema)
 
     def _ligar_editor(self, editor: EdicaoLigada) -> None:
         editor.ao_avisar = self._avisar
@@ -742,7 +817,8 @@ class Janela(estudo.TelaEstudo):
             item("&Copiar card para o texto", "Alt+Shift+Return", lambda: self._para_texto(copiar=True)),
             item("Mover card para ci&ma", "Alt+Up", lambda: self._reordenar(-1)),
             item("Mover card para &baixo", "Alt+Down", lambda: self._reordenar(1)),
-            item("&Apagar card", "Alt+Delete", self._apagar)]
+            item("&Apagar card", "Alt+Delete", self._apagar),
+            item("C&ores do card…", "Alt+C", self._cores_do_card)]
 
     def _card_em_foco(self) -> str | None:
         campo = QApplication.focusWidget()
@@ -1016,9 +1092,131 @@ class Janela(estudo.TelaEstudo):
             self.veio.posicionar(final)
             self.veio.setFocus()
 
+    # ------------------------------------------------------------------ perfis de cor
+    def _montar_menu_cor(self) -> None:
+        """Exibir → Cor do tema: os perfis, a opção Sistema e os comandos para criar, editar e excluir."""
+        menu = self.menu_cor
+        menu.clear()
+        grupo = QActionGroup(menu)
+        self.acoes_tema = {}
+        opcoes = [(ap.CLARO, "&Claro"), (ap.SISTEMA, "&Sistema"), (ap.ESCURO, "&Escuro")]
+        opcoes += [(p.id, p.nome.replace("&", "&&")) for p in self.preferencias.perfis if not p.embutido]
+        for escolha, texto in opcoes:
+            acao = menu.addAction(texto)
+            acao.setCheckable(True)
+            acao.setChecked(escolha == self.preferencias.escolha)
+            acao.triggered.connect(lambda _marcado=False, e=escolha: self.escolher_tema(e))
+            grupo.addAction(acao)
+            self.acoes_tema[escolha] = acao
+        menu.addSeparator()
+
+        def item(texto: str, funcao: Callable[[], None], atalho: str | None = None) -> QAction:
+            acao = menu.addAction(texto)
+            if atalho:
+                acao.setShortcut(QKeySequence(atalho))
+            acao.triggered.connect(lambda _marcado=False: funcao())
+            return acao
+
+        self.acao_proximo_perfil = item("&Próximo perfil", self.proximo_perfil, "F9")
+        self.acao_editar_perfil = item("E&ditar cores do perfil…", self._editar_perfil)
+        self.acao_novo_perfil = item("&Novo perfil…", self._novo_perfil)
+        self.acao_excluir_perfil = item("E&xcluir perfil", self._excluir_perfil)
+        self.acao_excluir_perfil.setEnabled(not self.perfil.embutido)
+
+    def escolher_tema(self, escolha: str) -> None:
+        try:
+            self.preferencias.escolher(escolha)
+        except (ErroCores, OSError) as exc:
+            self._avisar(f"O perfil não foi trocado. {exc}.")
+            return
+        self.acoes_tema[escolha].setChecked(True)
+        self._atualizar_tema()
+
+    def proximo_perfil(self) -> None:
+        """Alterna entre os perfis, para mudar rápido quando a luz do lugar muda. Pula a opção Sistema."""
+        ids = [p.id for p in self.preferencias.perfis]
+        self.escolher_tema(ids[(ids.index(self.perfil.id) + 1) % len(ids)])
+
+    def _atualizar_tema(self) -> None:
+        self.perfil = self.preferencias.perfil_atual(estudo.sistema_claro())
+        tema = tema_do_perfil(self.perfil)
+        if tema != self.tema:
+            self.aplicar_tema(tema)
+        peso = PESO_NEGRITO if self.perfil.cores.negrito else PESO_NORMAL
+        if _peso(self.veio.font()) != peso:
+            self.veio.setFont(estudo.fonte(estudo.LEITURA, TAMANHO_VEIO, peso))
+        for lado in (self.esquerda, self.direita):
+            lado.reaplicar_aparencia()
+        self.acao_excluir_perfil.setEnabled(not self.perfil.embutido)
+
     def aplicar_tema(self, tema: estudo.Tema) -> None:
         self.esquerda.tema = self.direita.tema = tema    # para os próximos cards
         super().aplicar_tema(tema)
+
+    def _aparencia_do_card(self, card: Card) -> tuple[estudo.Tema, Cores | None, bool]:
+        proprias = card.cores_em(self.perfil.id)
+        negrito = proprias.negrito if proprias is not None else self.perfil.cores.negrito
+        return self.tema, proprias, negrito
+
+    def _editar_perfil(self) -> None:
+        perfil = self.perfil
+        resposta = self.pedir_cores(self, f"Cores do perfil {perfil.nome}", perfil.cores, nome=perfil.nome,
+                                    nome_editavel=not perfil.embutido,
+                                    extra="Restaurar padrão" if perfil.embutido else None)
+        if resposta is None:
+            return
+        try:
+            if resposta.acao == cores_dialogo.EXTRA:
+                self.preferencias.restaurar(perfil.id)
+            else:
+                self.preferencias.alterar(perfil.id, nome=resposta.nome, cores=resposta.cores)
+        except (ErroCores, OSError) as exc:
+            self._avisar(f"O perfil não foi alterado. {exc}.")
+            return
+        self._montar_menu_cor()
+        self._atualizar_tema()
+
+    def _novo_perfil(self) -> None:
+        resposta = self.pedir_cores(self, "Novo perfil de cor", self.perfil.cores, nome="")
+        if resposta is None or resposta.acao != cores_dialogo.OK:
+            return
+        try:
+            novo = self.preferencias.criar(resposta.nome, resposta.cores)
+        except (ErroCores, OSError) as exc:
+            self._avisar(f"O perfil não foi criado. {exc}.")
+            return
+        self._montar_menu_cor()
+        self.escolher_tema(novo.id)
+
+    def confirmar(self, titulo: str, texto: str) -> bool:
+        return QMessageBox.question(self, titulo, texto) == QMessageBox.StandardButton.Yes
+
+    def _excluir_perfil(self) -> None:
+        perfil = self.perfil
+        if perfil.embutido or not self.confirmar(
+                "Excluir perfil", f"Excluir o perfil {perfil.nome}? As cores próprias dos cards nesse perfil "
+                                  "continuam guardadas no roteiro, mas deixam de aparecer."):
+            return
+        try:
+            self.preferencias.excluir(perfil.id)
+        except (ErroCores, OSError) as exc:
+            self._avisar(f"O perfil não foi excluído. {exc}.")
+            return
+        self._montar_menu_cor()
+        self._atualizar_tema()
+
+    def _cores_do_card(self) -> None:
+        """As cores do card em foco no perfil atual. "Seguir o perfil" remove as cores próprias."""
+        if (id_ := self._card_em_foco()) is None:
+            return
+        perfil = self.perfil
+        atuais = self.documento.estado.localizar(id_)[2].cores_em(perfil.id) or perfil.cores
+        resposta = self.pedir_cores(self, f"Cores do card no perfil {perfil.nome}", atuais, extra="Seguir o perfil")
+        if resposta is None:
+            return
+        cores = None if resposta.acao == cores_dialogo.EXTRA else resposta.cores
+        self._executar(lambda: self.documento.definir_cores_card(id_, perfil.id, cores))
+        self._focar(id_)
 
 
 def estado_exemplo() -> Estado:
@@ -1028,15 +1226,21 @@ def estado_exemplo() -> Estado:
                            for lado in LADOS))
 
 
+def pasta_preferencias() -> Path:
+    """Exige o nome do app definido no QCoreApplication."""
+    return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation))
+
+
 def main() -> int:
     opcoes = argparse.ArgumentParser(description="Protótipo do editor EVR (nada é salvo)")
     opcoes.add_argument("--vazio", action="store_true", help="começa com um roteiro vazio")
     args = opcoes.parse_args()
     app = QApplication(sys.argv[:1])
+    app.setApplicationName("EVR-prototipo")
     app.setStyle("Fusion")
     estudo.carregar_fontes()
     app.setFont(estudo.fonte(estudo.INTERFACE, 11))
-    janela = Janela(Documento(Estado() if args.vazio else estado_exemplo()))
+    janela = Janela(Documento(Estado() if args.vazio else estado_exemplo()), Preferencias(pasta_preferencias() / "perfis.json"))
     janela.showFullScreen()
     janela.veio.setFocus()
     return app.exec()

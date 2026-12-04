@@ -53,30 +53,38 @@ class Tema:
     tinta_suave: str
     foco: str                            # contorno do card em foco
     selecao: str
-    papeis: dict[str, str]               # a cor indica a etiqueta, nunca o lado; "" = sem etiqueta
+    papeis: dict[str, str]               # "" = papel do card; as outras, fundo dos trechos com etiqueta no texto
+    faixas: dict[str, str]               # cor da etiqueta na faixa do card; nunca indica o lado
 
 
 CLARO = Tema(
     mesa="#2f5d50", malha="#376758", na_mesa="#f1f7f4", na_mesa_suave="#c9ddd4", sombra="#1f4439",
     pagina="#f6f9f7", tinta="#18302b", tinta_suave="#536861", foco="#a3284f",
     selecao="#86c9ae",
-    papeis={"": "#e9efec", "Etiqueta A": "#cfe0f0", "Etiqueta B": "#f3d3dc", "Etiqueta C": "#f3e6a8"})
+    papeis={"": "#e9efec", "Etiqueta A": "#cfe0f0", "Etiqueta B": "#f3d3dc", "Etiqueta C": "#f3e6a8"},
+    faixas={"Etiqueta A": "#3d7cc0", "Etiqueta B": "#c2456b", "Etiqueta C": "#b8961c"})
 
 ESCURO = Tema(
     mesa="#10231d", malha="#173028", na_mesa="#e2ece7", na_mesa_suave="#9fb8ad", sombra="#081410",
     pagina="#1d322b", tinta="#e2ece7", tinta_suave="#a6bab1", foco="#f08fab",
     selecao="#3b6858",
-    papeis={"": "#34483f", "Etiqueta A": "#2d475e", "Etiqueta B": "#5b3643", "Etiqueta C": "#544b22"})
+    papeis={"": "#34483f", "Etiqueta A": "#2d475e", "Etiqueta B": "#5b3643", "Etiqueta C": "#544b22"},
+    faixas={"Etiqueta A": "#6fa8dc", "Etiqueta B": "#e07a9b", "Etiqueta C": "#d9c25a"})
 
 
 TEMAS = {"claro": "&Claro", "sistema": "&Sistema", "escuro": "&Escuro"}       # na ordem do menu
 TEMA_INICIAL = "escuro"
 
 
+def sistema_claro() -> bool:
+    """Se o computador informa a cor clara. Se não informar, vale o escuro, que é o padrão do EVR."""
+    return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Light
+
+
 def resolver_tema(escolha: str) -> Tema:
-    """"sistema" acompanha o computador; se ele não informar a cor, vale o escuro, que é o padrão do EVR."""
+    """"sistema" acompanha o computador."""
     if escolha == "sistema":
-        return CLARO if QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Light else ESCURO
+        return CLARO if sistema_claro() else ESCURO
     return CLARO if escolha == "claro" else ESCURO
 
 
@@ -101,7 +109,10 @@ def estilo(t: Tema) -> str:
         QMenu::item:selected {{ background: {t.selecao}; }}
         QMenu::item:disabled {{ color: {t.tinta_suave}; background: transparent; }}
         QMenu::separator {{ height: 1px; background: {t.papeis[""]}; margin: 5px 0; }}
-        QMessageBox {{ background: {t.mesa}; }}
+        QMessageBox, QDialog {{ background: {t.mesa}; }}
+        QDialog QCheckBox {{ color: {t.na_mesa}; }}
+        QDialog QLineEdit {{ background: {t.pagina}; color: {t.tinta}; border: 1px solid {t.na_mesa_suave};
+            padding: 4px 6px; selection-background-color: {t.selecao}; selection-color: {t.tinta}; }}
         QLabel {{ color: {t.na_mesa}; background: transparent; }}
         QLabel[suave="true"] {{ color: {t.na_mesa_suave}; }}
         QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
@@ -110,6 +121,7 @@ def estilo(t: Tema) -> str:
         QPushButton:hover {{ background: {t.malha}; }}
         QPushButton:pressed {{ background: {t.sombra}; }}
         QPushButton:focus {{ border-color: {t.na_mesa}; }}
+        QPushButton:disabled {{ color: {t.na_mesa_suave}; }}
         QTextEdit {{ background: {t.pagina}; color: {t.tinta}; border: none;
             selection-background-color: {t.selecao}; selection-color: {t.tinta}; }}
         QPlainTextEdit {{ background: transparent; color: {t.tinta}; border: none;
@@ -214,6 +226,7 @@ class Recorte(QWidget):
     """
 
     CORTE, SOMBRA, FAIXA, MAX_LINHAS = 18, 3, 26, 9
+    FAIXA_ETIQUETA = 5
     CARACTERES_POR_LINHA = 200                           # folga: nenhuma linha de um card chega a tanto
 
     TIPO_CAMPO = TextoCard                               # o protótipo do editor troca pela classe dele
@@ -306,13 +319,16 @@ class Recorte(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(t.sombra))
         p.drawPolygon(papel.translated(self.SOMBRA, self.SOMBRA))
-        p.setBrush(QColor(t.papeis[self.etiqueta]))
+        p.setBrush(QColor(t.papeis[""]))
         if self.campo.hasFocus():
             p.setPen(QPen(QColor(t.foco), 2))
         elif self.underMouse():
             p.setPen(QPen(QColor(t.tinta_suave), 1))
         p.drawPolygon(papel)
         p.setPen(Qt.NoPen)
+        if self.etiqueta:                                # a etiqueta é uma faixa: o papel fica livre para as cores do card
+            p.setBrush(QColor(t.faixas[self.etiqueta]))
+            p.drawRect(QRectF(area.left(), area.top(), self.FAIXA_ETIQUETA, area.height()))
         p.setBrush(QColor(t.tinta_suave))
         for linha in range(3):                           # os pontos mostram por onde arrastar
             for coluna in range(2):
@@ -645,6 +661,7 @@ class TelaEstudo(QWidget):
         self.acao_tela = item(exibir, "", "F11", self.alternar_tela_cheia)
         cor = exibir.addMenu("&Cor do tema")
         cor.setFont(exibir.font())
+        self.menu_cor = cor
         grupo = QActionGroup(cor)                        # só uma opção fica marcada
         self.acoes_tema = {}
         for escolha, texto in TEMAS.items():

@@ -25,11 +25,17 @@ Extensível por pacotes (Windows · Linux · macOS).
 - **Sem tempo de fala:** ele varia de pessoa para pessoa, então o EVR não calcula nem mostra estimativas.
 - **Layout do PMT:** o veio principal fica no centro, com divisórias que redimensionam as áreas. Cada coluna sem
   cards desaparece; sem nenhum card, o veio ocupa a largura toda. Com as duas, o padrão são três partes iguais.
-- **Cor do tema:** o padrão é o escuro. Em Exibir → Cor do tema, há Claro, Sistema e Escuro. Sistema acompanha o
-  computador; se ele não informar a cor, vale o escuro.
+- **Cor do tema:** o padrão é o escuro. Em Exibir → Cor do tema, há Claro, Sistema, Escuro e os perfis criados.
+  Sistema acompanha o computador; se ele não informar a cor, vale o escuro.
+- **Perfis de cor:** cada perfil tem cor de fundo, cor do texto e negrito. Claro e Escuro podem ser ajustados e
+  restaurados, mas não excluídos; os outros são criados por quem escreve. As demais cores da tela são calculadas a
+  partir do fundo e do texto. Um atalho alterna entre os perfis. Os perfis ficam nas preferências do computador.
+- **Negrito:** é de exibição e vale para todo o texto. Não acrescenta marcas ao texto nem à exportação.
+- **Cores do card:** cada card pode ter fundo, texto e negrito próprios, **um conjunto por perfil**. Sem cores para o
+  perfil atual, o card segue o perfil. As cores ficam no roteiro e entram no histórico de desfazer.
 - **Tela cheia:** o EVR sempre abre em tela cheia.
 - **Menu superior:** Arquivo, Editar, Exibir e Ajuda, visível também em tela cheia.
-- **Etiqueta no card:** só a cor do papel, sem o nome embaixo.
+- **Etiqueta no card:** uma faixa colorida na borda, sem o nome. O papel fica livre para as cores do card.
 - **Sem botão "Novo card":** os cards nascem de trechos do roteiro ou de outros cards. Um trecho selecionado em um
   card e levado para fora dele vira um novo card.
 - **Extensões:** o editor pode receber novos recursos por pacotes.

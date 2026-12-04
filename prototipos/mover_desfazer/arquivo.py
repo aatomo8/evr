@@ -1,7 +1,7 @@
 """Formato experimental do protótipo: um Markdown que volta idêntico ao ser aberto. Sem interface.
 
     +++
-    formato = "evr-experimental/1"
+    formato = "evr-experimental/2"
     +++
 
     # Veio principal
@@ -16,12 +16,18 @@
     TEXTO DO CARD
     :::
 
+    ::: {.card #ID cor-PERFIL="#FUNDO #TEXTO PESO"}
+    CARD COM CORES PRÓPRIAS NO PERFIL (PESO: normal ou negrito)
+    :::
+
     ## direita
 
     <!-- fim do roteiro EVR -->
 
 Cada linha do arquivo é conteúdo ou uma parte esperada da estrutura. Qualquer outra coisa é um erro: nada é
 descartado em silêncio. A marca de fim revela arquivos cortados, até os cortados logo depois de um card completo.
+
+A versão 1, sem cores nos cards, ainda é aberta; ao salvar, o arquivo passa para a versão 2.
 """
 
 from __future__ import annotations
@@ -32,16 +38,19 @@ import shutil
 import uuid
 from pathlib import Path
 
+from aparencia import Cores, ErroCores
 from documento import LADOS, Card, ErroOperacao, Estado, normalizar
 
-FORMATO = "evr-experimental/1"
+FORMATO = "evr-experimental/2"
+FORMATOS_LIDOS = ("evr-experimental/1", FORMATO)
 TITULO_TEXTO = "# Veio principal"
 TITULO_CARDS = "# Cards"
 FIM = "<!-- fim do roteiro EVR -->"
 
 _CABECALHO = re.compile(r'formato = "([^"]*)"')
 _ID = re.compile(r"[A-Za-z0-9_-]+")
-_ABRE_CARD = re.compile(r"(:{3,}) \{\.card #([A-Za-z0-9_-]+)\}")
+_ABRE_CARD = re.compile(r"(:{3,}) \{\.card #([A-Za-z0-9_-]+)((?: cor-[A-Za-z0-9_-]+=\"[^\"]*\")*)\}")
+_COR = re.compile(r' cor-([A-Za-z0-9_-]+)="(#[0-9a-f]{6}) (#[0-9a-f]{6}) (normal|negrito)"')
 _DOIS_PONTOS = re.compile(r"^:+", re.MULTILINE)
 _RESERVADA = re.compile(r"\\*" + re.escape(TITULO_CARDS))
 _RESERVADA_ESCAPADA = re.compile(r"\\+" + re.escape(TITULO_CARDS))
@@ -66,9 +75,31 @@ def serializar(estado: Estado) -> str:
         linhas += [f"## {lado}", ""]
         for card in estado.lado(lado):
             cerca = _cerca(card.texto)
-            linhas += [f"{cerca} {{.card #{card.id}}}", *card.texto.split("\n"), cerca, ""]
+            linhas += [f"{cerca} {{.card #{card.id}{_atributos(card)}}}", *card.texto.split("\n"), cerca, ""]
     linhas += [FIM, ""]
     return "\n".join(linhas)
+
+
+def _atributos(card: Card) -> str:
+    return "".join(f' cor-{perfil}="{c.fundo} {c.texto} {"negrito" if c.negrito else "normal"}"'
+                   for perfil, c in card.cores)
+
+
+def _ler_cores(atributos: str, linha: int) -> tuple[tuple[str, Cores], ...]:
+    cores, pos = [], 0
+    while pos < len(atributos):
+        m = _COR.match(atributos, pos)
+        if m is None:
+            raise ErroArquivo(f"Linha {linha}: cores do card inválidas")
+        try:
+            cores.append((m[1], Cores(m[2], m[3], m[4] == "negrito")))
+        except ErroCores as exc:
+            raise ErroArquivo(f"Linha {linha}: {exc}") from exc
+        pos = m.end()
+    perfis = [p for p, _c in cores]
+    if perfis != sorted(set(perfis)):
+        raise ErroArquivo(f"Linha {linha}: perfis repetidos ou fora de ordem nas cores do card")
+    return tuple(cores)
 
 
 def _cerca(texto: str) -> str:
@@ -87,6 +118,10 @@ def _conferir(estado: Estado) -> None:
         if normalizado != texto:
             raise ErroArquivo("O documento tem quebras de linha fora do padrão")
     ids = [c.id for c in cards]
+    for card in cards:
+        perfis = [p for p, _c in card.cores]
+        if perfis != sorted(set(perfis)) or not all(_ID.fullmatch(p) and isinstance(c, Cores) for p, c in card.cores):
+            raise ErroArquivo(f"Cores inválidas no card {card.id!r}")
     if len(ids) != len(set(ids)):
         raise ErroArquivo("Há cards com o mesmo ID")
     if invalidos := [i for i in ids if not _ID.fullmatch(i)]:
@@ -130,7 +165,7 @@ def interpretar(conteudo: str) -> Estado:
     cabecalho = _CABECALHO.fullmatch(linhas[1]) if len(linhas) > 2 and linhas[0] == linhas[2] == "+++" else None
     if cabecalho is None:
         raise FormatoDesconhecido("Este arquivo não é um roteiro do protótipo do EVR")
-    if cabecalho[1] != FORMATO:
+    if cabecalho[1] not in FORMATOS_LIDOS:
         raise FormatoDesconhecido(f"Versão de formato desconhecida: {cabecalho[1]!r}")
 
     leitor = _Leitor(linhas)
@@ -157,11 +192,12 @@ def _ler_cards(leitor: _Leitor, final: str) -> tuple[Card, ...]:
         abertura = _ABRE_CARD.fullmatch(linha)
         if abertura is None:
             raise ErroArquivo(f"Linha {leitor.pos}: era esperado um card ou {final!r}")
-        cerca, id_ = abertura.groups()
+        cerca, id_, atributos = abertura.groups()
+        cores = _ler_cores(atributos, leitor.pos)
         conteudo = leitor.ate(cerca, f"fim do card {id_}")
         if not conteudo:
             raise ErroArquivo(f"Linha {leitor.pos}: o card {id_} não tem nenhuma linha")
-        cards.append(Card(id_, "\n".join(conteudo)))
+        cards.append(Card(id_, "\n".join(conteudo), cores))
         leitor.exigir("")
     return tuple(cards)
 

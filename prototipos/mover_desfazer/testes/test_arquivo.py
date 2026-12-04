@@ -8,15 +8,18 @@ import sys
 import pytest
 
 import arquivo as a
+from aparencia import Cores
 from arquivo import ErroArquivo, FormatoDesconhecido
 from documento import Card, Documento, Estado
 
+LARANJA = Cores("#000000", "#ff8800", True)
 EXEMPLO = Estado("TEXTO 🎬\n\n# Cards\n:::\nfim",
                  (Card("e1", "A\n:::\nRESTO"), Card("e2", "::: ID\nB")),
-                 (Card("d1", "D"), Card("d2", "último")))
+                 (Card("d1", "D", (("claro", Cores("#ffffff", "#000000")), ("escuro", LARANJA))),
+                  Card("d2", "último")))
 
 MARKDOWN = r"""+++
-formato = "evr-experimental/1"
+formato = "evr-experimental/2"
 +++
 
 # Veio principal
@@ -44,7 +47,7 @@ B
 
 ## direita
 
-::: {.card #d1}
+::: {.card #d1 cor-claro="#ffffff #000000 normal" cor-escuro="#000000 #ff8800 negrito"}
 D
 :::
 
@@ -108,9 +111,16 @@ def test_documentos_aleatorios_voltam_identicos(semente):
     def texto():
         return "\n".join(rnd.choices(linhas, k=rnd.randint(1, 8)))
 
+    def cor():
+        return f"#{rnd.randrange(1 << 24):06x}"
+
+    def cores():
+        perfis = sorted(rnd.sample(["claro", "escuro", "p1", "outro_2"], rnd.randint(0, 3)))
+        return tuple((p, Cores(cor(), cor(), rnd.random() < 0.5)) for p in perfis)
+
     for i in range(2_000):
         ids = iter(range(100))
-        estado = Estado(texto(), *(tuple(Card(f"c{next(ids)}", texto()) for _ in range(rnd.randint(0, 4)))
+        estado = Estado(texto(), *(tuple(Card(f"c{next(ids)}", texto(), cores()) for _ in range(rnd.randint(0, 4)))
                                    for _ in range(2)))
         assert a.interpretar(a.serializar(estado)) == estado, (semente, i)
 
@@ -162,8 +172,8 @@ DANIFICADOS = {
     "vazio": "",
     "outro markdown": "# Título\n\nTexto\n",
     "formato do PMT": '+++\nformato = "pmt-roteiro-longo/1"\n+++\n\n# Veio principal\n\nTexto\n\n# Cards\n',
-    "versão futura": MARKDOWN.replace("experimental/1", "experimental/2"),
-    "campo desconhecido": MARKDOWN.replace('/1"\n', '/1"\ncampo = 1\n', 1),
+    "versão futura": MARKDOWN.replace("experimental/2", "experimental/3"),
+    "campo desconhecido": MARKDOWN.replace('/2"\n', '/2"\ncampo = 1\n', 1),
     "sem título do texto": MARKDOWN.replace("# Veio principal\n", "", 1),
     "título reservado solto no texto": MARKDOWN.replace("\\# Cards", "# Cards"),
     "sem separador antes dos cards": MARKDOWN.replace("fim\n\n# Cards", "fim\n# Cards"),
@@ -176,7 +186,7 @@ DANIFICADOS = {
     "card sem ID": MARKDOWN.replace(" #d1", ""),
     "ID inválido": MARKDOWN.replace("#d1", "#d 1"),
     "ID repetido": MARKDOWN.replace("#d1", "#e1"),
-    "card sem linhas": MARKDOWN.replace("#d1}\nD\n", "#d1}\n"),
+    "card sem linhas": MARKDOWN.replace("#d2}\núltimo\n", "#d2}\n"),
     "texto entre cards": MARKDOWN.replace("::: {.card #d2}", "solto\n::: {.card #d2}"),
     "conteúdo depois do fim": MARKDOWN + "sobra\n",
     "fim repetido": MARKDOWN + a.FIM + "\n",
@@ -265,3 +275,47 @@ def test_salvar_mantem_as_permissoes_e_o_link(tmp_path):
     a.salvar(link, Estado("novo"))
     assert link.is_symlink() and a.abrir(real) == Estado("novo")
     assert stat.S_IMODE(real.stat().st_mode) == 0o640
+
+
+# ====================================================================== cores dos cards
+
+def test_versao_1_sem_cores_ainda_abre():
+    antigo = MARKDOWN.replace("evr-experimental/2", "evr-experimental/1").replace(
+        ' cor-claro="#ffffff #000000 normal" cor-escuro="#000000 #ff8800 negrito"', "")
+    estado = a.interpretar(antigo)
+    assert estado.direita[0] == Card("d1", "D")
+    assert a.serializar(estado).startswith('+++\nformato = "evr-experimental/2"')
+
+
+@pytest.mark.parametrize("atributos", [
+    ' cor-escuro="#000000 #ff8800"',                     # sem peso
+    ' cor-escuro="#000000 #FF8800 normal"',              # maiúsculas
+    ' cor-escuro="#000 #fff normal"',                    # forma curta
+    ' cor-escuro="#000000 #ff8800 grosso"',
+    ' cor-escuro="#000000 #ff8800 normal" cor-escuro="#000000 #ff8800 normal"',
+    ' cor-escuro="#000000 #ff8800 normal" cor-claro="#000000 #ff8800 normal"',   # fora de ordem
+    ' cor-="#000000 #ff8800 normal"',
+    ' cor-escuro="#000000 #ff8800 normal" ',
+    ' outro="x"',
+])
+def test_cores_invalidas_sao_recusadas(atributos):
+    danificado = MARKDOWN.replace(
+        ' cor-claro="#ffffff #000000 normal" cor-escuro="#000000 #ff8800 negrito"', atributos)
+    with pytest.raises(ErroArquivo):
+        a.interpretar(danificado)
+
+
+def test_cores_mudadas_no_documento_voltam_identicas(tmp_path):
+    destino = tmp_path / "roteiro.md"
+    doc = Documento(EXEMPLO)
+    doc.definir_cores_card("e1", "p1", Cores("#123456", "#abcdef", True))
+    doc.definir_cores_card("d1", "claro", None)
+    a.salvar(destino, doc.estado)
+    assert a.abrir(destino) == doc.estado
+    assert a.abrir(destino).localizar("d1")[2].cores == (("escuro", LARANJA),)
+
+
+def test_perfil_com_id_invalido_nao_e_gravado(tmp_path):
+    estado = Estado("", (Card("e1", "A", (("a b", LARANJA),)),))
+    with pytest.raises(ErroArquivo):
+        a.salvar(tmp_path / "roteiro.md", estado)

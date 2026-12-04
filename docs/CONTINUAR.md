@@ -1,11 +1,15 @@
 # Continuar daqui
 
-> Ponto de parada: **30/11/2026**. Comece por este arquivo. Os detalhes estão em [PROTOTIPO.md](PROTOTIPO.md), as
+> Ponto de parada: **04/12/2026**. Comece por este arquivo. Os detalhes estão em [PROTOTIPO.md](PROTOTIPO.md), as
 > decisões do produto no [README](../README.md) e a licença em [INTERFACE.md](INTERFACE.md).
 
 ## Onde paramos
 
 **Decisões mais recentes do usuário:**
+
+- **Cores personalizadas (04/12, implementadas no protótipo):** perfis globais com fundo, texto e negrito; cada card
+  pode ter cores próprias **por perfil**; a etiqueta do card virou faixa. O negrito vale para todo o texto e é só de
+  exibição. Detalhes em [PROTOTIPO.md](PROTOTIPO.md#cores-personalizadas).
 
 - O roteiro continua em `QTextEdit`. A troca para `QPlainTextEdit` foi descartada. Os cards continuam em
   `QPlainTextEdit`.
@@ -20,7 +24,7 @@
 | 4. Arrastar e soltar, incluindo tirar um trecho do card | Pronta; falta testar com mouse e touchpad reais |
 | 5. Medição e uso real | Medida e **reprovada no desempenho**; falta o uso real |
 
-Última execução completa: **508 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. O trabalho foi commitado em 04/12/2026, mas o repositório ainda não
+Última execução completa: **564 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. O trabalho foi commitado em 04/12/2026, mas o repositório ainda não
 tem remoto: os arquivos existem só neste computador. O protótipo não salva roteiros.
 
 ## Próximos passos, em ordem

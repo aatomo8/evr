@@ -43,8 +43,8 @@ def app():
 def abrir(app):
     janelas = []
 
-    def criar(estado: Estado = INICIAL) -> j.Janela:
-        janela = j.Janela(Documento(estado))
+    def criar(estado: Estado = INICIAL, preferencias=None) -> j.Janela:
+        janela = j.Janela(Documento(estado), preferencias)
         janelas.append(janela)
         janela.show()
         janela.activateWindow()
@@ -529,7 +529,9 @@ def test_abre_no_escuro_com_as_tres_opcoes_no_submenu(abrir):
     exibir = next(a.menu() for a in janela.layout().menuBar().actions() if a.text() == "E&xibir")
     cor = next(a.menu() for a in exibir.actions() if a.menu())
     assert cor.title() == "&Cor do tema"
-    assert [a.text().replace("&", "") for a in cor.actions()] == ["Claro", "Sistema", "Escuro"]
+    assert [a.text().replace("&", "") for a in cor.actions()] == [
+        "Claro", "Sistema", "Escuro", "", "Próximo perfil", "Editar cores do perfil…", "Novo perfil…", "Excluir perfil"]
+    assert not janela.acao_excluir_perfil.isEnabled()
 
 
 @pytest.mark.parametrize("cor, esperado", [
@@ -1624,3 +1626,215 @@ def test_aplicar_usa_posicoes_do_documento(abrir):
     janela = abrir(Estado("🎬🎬ab"))
     janela.veio.aplicar(TrocaTexto(2, "a", "﻿é🎬"))
     assert janela.veio.texto() == janela.veio.espelho == "🎬🎬﻿é🎬b"
+
+
+# ====================================================================== perfis e cores dos cards
+
+from aparencia import Cores, Preferencias  # noqa: E402
+import cores_dialogo  # noqa: E402
+
+LARANJA = Cores("#000000", "#ff8800", True)
+BRANCO = Cores("#ffffff", "#000000")
+
+
+def responder(janela, *respostas):
+    """Troca o diálogo por respostas prontas, na ordem; anota os pedidos."""
+    pedidos, fila = [], list(respostas)
+
+    def pedir(_pai, titulo, cores, **opcoes):
+        pedidos.append((titulo, cores, opcoes))
+        return fila.pop(0)
+
+    janela.pedir_cores = pedir
+    return pedidos
+
+
+def peso(widget) -> int:
+    return j._peso(widget.font())
+
+
+def focar_card(janela, id_):
+    (janela.esquerda.recorte(id_) or janela.direita.recorte(id_)).campo.setFocus()
+    QApplication.processEvents()
+
+
+def recorte(janela, id_):
+    return janela.esquerda.recorte(id_) or janela.direita.recorte(id_)
+
+
+def test_novo_perfil_vira_o_atual_e_muda_a_tela_toda(abrir):
+    janela = abrir()
+    responder(janela, cores_dialogo.Resposta(cores_dialogo.OK, LARANJA, "Noite & dia"))
+    janela.acao_novo_perfil.trigger()
+    perfil = janela.perfil
+    assert perfil.nome == "Noite & dia" and janela.preferencias.escolha == perfil.id
+    assert janela.acoes_tema[perfil.id].isChecked() and janela.acoes_tema[perfil.id].text() == "Noite && dia"
+    assert janela.tema.pagina == "#000000" and janela.tema.tinta == "#ff8800"
+    assert "#ff8800" in janela.styleSheet()
+    assert peso(janela.veio) == j.PESO_NEGRITO
+    assert all(r.tema is janela.tema and peso(r.campo) == j.PESO_NEGRITO
+               for r in janela.esquerda.recortes + janela.direita.recortes)
+    assert janela.acao_excluir_perfil.isEnabled()
+    janela.acoes_tema["escuro"].trigger()
+    assert janela.tema is j.estudo.ESCURO and peso(janela.veio) == j.PESO_NORMAL
+    assert all(peso(r.campo) == j.PESO_NORMAL for r in janela.esquerda.recortes)
+    conferir(janela)
+
+
+def test_negrito_nao_muda_o_texto_nem_o_historico(abrir):
+    janela = abrir()
+    antes = janela.documento.estado, janela.documento.total_desfazer
+    responder(janela, cores_dialogo.Resposta(cores_dialogo.OK, Cores("#1d322b", "#e2ece7", True), "Escuro"))
+    janela.acao_editar_perfil.trigger()
+    assert janela.tema is j.estudo.ESCURO                   # mesmas cores: continua o tema desenhado à mão
+    assert peso(janela.veio) == j.PESO_NEGRITO
+    assert (janela.documento.estado, janela.documento.total_desfazer) == antes
+    conferir(janela)
+
+
+def test_cancelar_os_dialogos_nao_muda_nada(abrir):
+    janela = abrir()
+    responder(janela, None, None, None)
+    perfis = janela.preferencias.perfis
+    janela.acao_novo_perfil.trigger()
+    janela.acao_editar_perfil.trigger()
+    focar_card(janela, "e1")
+    janela._cores_do_card()
+    assert janela.preferencias.perfis == perfis and janela.documento.total_desfazer == 0
+    assert janela.tema is j.estudo.ESCURO
+
+
+def test_restaurar_perfil_embutido(abrir):
+    janela = abrir()
+    responder(janela, cores_dialogo.Resposta(cores_dialogo.OK, BRANCO, "Escuro"),
+              cores_dialogo.Resposta(cores_dialogo.EXTRA, BRANCO, "Escuro"))
+    janela.acao_editar_perfil.trigger()
+    assert janela.tema.pagina == "#ffffff"
+    janela.acao_editar_perfil.trigger()
+    assert janela.tema is j.estudo.ESCURO
+
+
+def test_cores_do_card_por_perfil_em_um_passo(abrir):
+    janela = abrir()
+    focar_card(janela, "e1")
+    pedidos = responder(janela, cores_dialogo.Resposta(cores_dialogo.OK, LARANJA))
+    janela.acoes_card[-1].trigger()
+    assert pedidos[0][1] == j.ap.PADRAO["escuro"].cores          # começa pelas cores do perfil
+    assert janela.documento.estado.localizar("e1")[2].cores == (("escuro", LARANJA),)
+    assert janela.documento.total_desfazer == 1
+    r = recorte(janela, "e1")
+    assert r.tema.papeis[""] == "#000000" and r.tema.tinta == "#ff8800" and "#ff8800" in r.campo.styleSheet()
+    assert peso(r.campo) == j.PESO_NEGRITO and peso(recorte(janela, "e2").campo) == j.PESO_NORMAL
+    assert recorte(janela, "e2").tema is janela.tema
+    assert r.campo.hasFocus()
+    # Em outro perfil, o card segue o perfil; ao voltar, as cores dele reaparecem.
+    janela.acoes_tema["claro"].trigger()
+    assert recorte(janela, "e1").tema is j.estudo.CLARO and recorte(janela, "e1").campo.styleSheet() == ""
+    janela.acoes_tema["escuro"].trigger()
+    assert recorte(janela, "e1").tema.papeis[""] == "#000000"
+    janela.desfazer()
+    assert janela.documento.estado == INICIAL and recorte(janela, "e1").tema is janela.tema
+    assert peso(recorte(janela, "e1").campo) == j.PESO_NORMAL
+    janela.refazer()
+    assert recorte(janela, "e1").tema.tinta == "#ff8800"
+    conferir(janela)
+
+
+def test_seguir_o_perfil_remove_as_cores_do_card(abrir):
+    estado = Estado("x", (Card("e1", "A", (("claro", BRANCO), ("escuro", LARANJA))),))
+    janela = abrir(estado)
+    focar_card(janela, "e1")
+    pedidos = responder(janela, cores_dialogo.Resposta(cores_dialogo.EXTRA, BRANCO))
+    janela._cores_do_card()
+    assert pedidos[0][1] == LARANJA and pedidos[0][2]["extra"] == "Seguir o perfil"
+    assert janela.documento.estado.localizar("e1")[2].cores == (("claro", BRANCO),)
+    assert recorte(janela, "e1").tema is janela.tema
+
+
+def test_cores_do_card_so_com_um_card_em_foco(abrir):
+    janela = abrir()
+    janela.veio.setFocus()
+    QApplication.processEvents()
+    assert not janela.acoes_card[-1].isEnabled()
+    responder(janela)                                        # qualquer pedido falharia: a fila está vazia
+    janela._cores_do_card()
+    focar_card(janela, "d1")
+    assert janela.acoes_card[-1].isEnabled()
+
+
+def test_card_movido_mantem_as_cores_e_trecho_tirado_nao(abrir):
+    janela = abrir(Estado("x", (Card("e1", "ABC", (("escuro", LARANJA),)),)))
+    janela._executar(lambda: janela.documento.mover_card("e1", "direita", 0))
+    assert janela.direita.recorte("e1").tema.tinta == "#ff8800"
+    janela._executar(lambda: janela.documento.extrair_para_card("e1", 0, 1, "esquerda", 0))
+    assert janela.esquerda.recortes[0].tema is janela.tema
+    conferir(janela)
+
+
+def test_proximo_perfil_alterna_sem_passar_por_sistema(abrir):
+    janela = abrir()
+    responder(janela, cores_dialogo.Resposta(cores_dialogo.OK, LARANJA, "Outro"))
+    janela.acao_novo_perfil.trigger()
+    vistos = []
+    for _ in range(3):
+        janela.acao_proximo_perfil.trigger()
+        vistos.append(janela.perfil.nome)
+    assert vistos == ["Escuro", "Claro", "Outro"]
+    janela.acoes_tema["sistema"].trigger()
+    janela.acao_proximo_perfil.trigger()
+    assert janela.preferencias.escolha != "sistema"
+
+
+def test_excluir_perfil_pede_confirmacao(abrir):
+    janela = abrir()
+    responder(janela, cores_dialogo.Resposta(cores_dialogo.OK, LARANJA, "Outro"))
+    janela.acao_novo_perfil.trigger()
+    id_ = janela.perfil.id
+    janela.confirmar = lambda *_: False
+    janela.acao_excluir_perfil.trigger()
+    assert janela.perfil.id == id_
+    janela.confirmar = lambda *_: True
+    janela.acao_excluir_perfil.trigger()
+    assert janela.perfil.id == "escuro" and id_ not in janela.acoes_tema
+    assert janela.tema is j.estudo.ESCURO and not janela.acao_excluir_perfil.isEnabled()
+
+
+def test_perfis_e_escolha_sao_lembrados(abrir, tmp_path):
+    caminho = tmp_path / "perfis.json"
+    janela = abrir(preferencias=Preferencias(caminho))
+    responder(janela, cores_dialogo.Resposta(cores_dialogo.OK, LARANJA, "Outro"))
+    janela.acao_novo_perfil.trigger()
+    outra = abrir(preferencias=Preferencias(caminho))
+    assert outra.perfil.nome == "Outro" and outra.tema.tinta == "#ff8800"
+    assert peso(outra.veio) == j.PESO_NEGRITO
+
+
+def test_preferencias_ilegiveis_avisam(abrir, tmp_path):
+    caminho = tmp_path / "perfis.json"
+    caminho.write_text("{", encoding="utf-8")
+    janela = abrir(preferencias=Preferencias(caminho))
+    assert "não puderam ser lidas" in janela.aviso.text() and janela.tema is j.estudo.ESCURO
+
+
+def test_dialogo_de_cores(app):
+    dialogo = cores_dialogo.DialogoCores(None, "Título", BRANCO, nome="", extra="Seguir o perfil")
+    ok = dialogo.botoes.button(cores_dialogo.QDialogButtonBox.Ok)
+    assert not ok.isEnabled()                               # o perfil precisa de nome
+    dialogo.campo_nome.setText("Nome")
+    assert ok.isEnabled() and "21,0:1" in dialogo.contraste.text()
+    dialogo.escolher_cor = lambda atual, _titulo: "#FFEE00" if atual == "#000000" else None
+    dialogo.botao_texto.click()
+    assert dialogo.cores() == Cores("#ffffff", "#ffee00") and "Pouco contraste" in dialogo.contraste.text()
+    dialogo.botao_fundo.click()                             # cancelado: nada muda
+    dialogo.negrito.setChecked(True)
+    ok.click()
+    assert dialogo.resposta() == cores_dialogo.Resposta(cores_dialogo.OK, Cores("#ffffff", "#ffee00", True), "Nome")
+    dialogo.deleteLater()
+
+
+def test_dialogo_de_card_sem_nome_e_botao_extra(app):
+    dialogo = cores_dialogo.DialogoCores(None, "Título", LARANJA, extra="Seguir o perfil")
+    assert dialogo.botoes.button(cores_dialogo.QDialogButtonBox.Ok).isEnabled()
+    dialogo.botao_extra.click()
+    assert dialogo.resposta() == cores_dialogo.Resposta(cores_dialogo.EXTRA, LARANJA, None)
+    dialogo.deleteLater()

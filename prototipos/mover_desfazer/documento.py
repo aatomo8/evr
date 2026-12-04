@@ -13,6 +13,8 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
+from aparencia import Cores
+
 LADOS = ("esquerda", "direita")
 
 _QUEBRAS = re.compile("\r\n|[\r  ]")
@@ -34,6 +36,11 @@ class EstadoInconsistente(RuntimeError):
 class Card:
     id: str
     texto: str
+    # Cores próprias, uma por perfil, em ordem de ID. Sem cores para o perfil atual, o card segue o perfil.
+    cores: tuple[tuple[str, Cores], ...] = ()
+
+    def cores_em(self, perfil: str) -> Cores | None:
+        return dict(self.cores).get(perfil)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,14 +135,40 @@ class TrocaCard:
         if not 0 <= self.inicio <= len(card.texto) or card.texto[self.inicio:fim] != self.removido:
             raise EstadoInconsistente("O texto a trocar não está na posição esperada do card")
         cards = estado.lado(lado)
-        novo = Card(self.id, card.texto[:self.inicio] + self.inserido + card.texto[fim:])
+        novo = replace(card, texto=card.texto[:self.inicio] + self.inserido + card.texto[fim:])
         return estado.com_lado(lado, (*cards[:indice], novo, *cards[indice + 1:]))
 
     def inversa(self) -> TrocaCard:
         return TrocaCard(self.id, self.inicio, self.inserido, self.removido)
 
 
-Mudanca = TrocaTexto | TrocaCard | InsereCard | RemoveCard
+@dataclass(frozen=True, slots=True)
+class TrocaCoresCard:
+    """Troca as cores de um card em um perfil. `None` = o card segue o perfil."""
+    id: str
+    perfil: str
+    antes: Cores | None
+    depois: Cores | None
+
+    def aplicar(self, estado: Estado) -> Estado:
+        try:
+            lado, indice, card = estado.localizar(self.id)
+        except ErroOperacao as exc:
+            raise EstadoInconsistente(str(exc)) from exc
+        if card.cores_em(self.perfil) != self.antes:
+            raise EstadoInconsistente("As cores do card não são as esperadas")
+        cores = {p: c for p, c in card.cores if p != self.perfil}
+        if self.depois is not None:
+            cores[self.perfil] = self.depois
+        cards = estado.lado(lado)
+        novo = replace(card, cores=tuple(sorted(cores.items())))
+        return estado.com_lado(lado, (*cards[:indice], novo, *cards[indice + 1:]))
+
+    def inversa(self) -> TrocaCoresCard:
+        return TrocaCoresCard(self.id, self.perfil, self.depois, self.antes)
+
+
+Mudanca = TrocaTexto | TrocaCard | TrocaCoresCard | InsereCard | RemoveCard
 Passo = tuple[Mudanca, ...]
 
 
@@ -165,7 +198,7 @@ class Documento:
 
     def __init__(self, estado: Estado = Estado(), novo_id: Callable[[], str] = lambda: uuid.uuid4().hex):
         inicial = Estado(normalizar(estado.texto),
-                         *(tuple(Card(c.id, normalizar(c.texto)) for c in estado.lado(nome)) for nome in LADOS))
+                         *(tuple(_card_valido(c) for c in estado.lado(nome)) for nome in LADOS))
         ids = [c.id for nome in LADOS for c in inicial.lado(nome)]
         if len(ids) != len(set(ids)):
             raise ErroOperacao("Há cards com o mesmo ID")
@@ -271,6 +304,18 @@ class Documento:
     def apagar_card(self, id_: str) -> Passo:
         return self._registrar((RemoveCard(*self._estado.localizar(id_)),))
 
+    def definir_cores_card(self, id_: str, perfil: str, cores: Cores | None) -> Passo:
+        """As cores do card em um perfil; `None` volta a seguir o perfil. Um trecho tirado do card vira um card
+        sem cores próprias; o card movido inteiro mantém as dele."""
+        if not isinstance(perfil, str) or not perfil:
+            raise ErroOperacao("Perfil inválido")
+        if cores is not None and not isinstance(cores, Cores):
+            raise ErroOperacao("Cores inválidas")
+        antes = self._estado.localizar(id_)[2].cores_em(perfil)
+        if antes == cores:
+            return ()
+        return self._registrar((TrocaCoresCard(id_, perfil, antes, cores),))
+
     # ------------------------------------------------------------------ histórico
     def desfazer(self) -> Passo:
         if not self._feitos:
@@ -329,6 +374,13 @@ class Documento:
     def _insercao(self, lado: str, indice: int, texto: str) -> InsereCard:
         self._indice(indice, len(self._estado.lado(lado)))
         return InsereCard(lado, indice, Card(self._novo_id(), self._conteudo(texto)))
+
+
+def _card_valido(card: Card) -> Card:
+    perfis = [p for p, _c in card.cores]
+    if perfis != sorted(set(perfis)) or not all(isinstance(c, Cores) for _p, c in card.cores):
+        raise ErroOperacao(f"Cores inválidas no card {card.id!r}")
+    return replace(card, texto=normalizar(card.texto))
 
 
 def _juntar(anterior: Passo, atual: Passo) -> Passo | None:

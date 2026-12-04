@@ -565,3 +565,73 @@ def test_falha_no_meio_de_desfazer_ou_refazer_nao_altera_nada(acao, monkeypatch)
     assert foto(doc) == antes
     monkeypatch.undo()
     assert getattr(doc, acao)()
+
+
+# ====================================================================== cores dos cards
+
+from aparencia import Cores  # noqa: E402
+from documento import TrocaCoresCard  # noqa: E402
+
+LARANJA = Cores("#000000", "#ff8800", True)
+BRANCO = Cores("#ffffff", "#000000")
+
+
+def test_cores_do_card_por_perfil_desfazer_e_refazer():
+    doc = Documento(Estado("x", (Card("e1", "A"),)))
+    inicial = doc.estado
+    doc.definir_cores_card("e1", "escuro", LARANJA)
+    doc.definir_cores_card("e1", "claro", BRANCO)
+    card = doc.estado.localizar("e1")[2]
+    assert card.cores == (("claro", BRANCO), ("escuro", LARANJA))
+    assert card.cores_em("escuro") == LARANJA and card.cores_em("outro") is None
+    doc.definir_cores_card("e1", "escuro", None)
+    assert doc.estado.localizar("e1")[2].cores == (("claro", BRANCO),)
+    assert doc.total_desfazer == 3
+    for _ in range(3):
+        doc.desfazer()
+    assert doc.estado == inicial
+    for _ in range(3):
+        doc.refazer()
+    assert doc.estado.localizar("e1")[2].cores == (("claro", BRANCO),)
+
+
+def test_cores_iguais_nao_criam_passo():
+    doc = Documento(Estado("", (Card("e1", "A"),)))
+    assert doc.definir_cores_card("e1", "escuro", None) == ()
+    doc.definir_cores_card("e1", "escuro", LARANJA)
+    assert doc.definir_cores_card("e1", "escuro", LARANJA) == ()
+    assert doc.total_desfazer == 1
+
+
+@pytest.mark.parametrize("args", [("x", "escuro", LARANJA), ("e1", "", LARANJA), ("e1", None, LARANJA),
+                                  ("e1", "escuro", "#000000")])
+def test_cores_invalidas_nao_mudam_nada(args):
+    doc = Documento(Estado("", (Card("e1", "A"),)))
+    with pytest.raises(ErroOperacao):
+        doc.definir_cores_card(*args)
+    assert doc.estado == Estado("", (Card("e1", "A"),)) and doc.total_desfazer == 0
+
+
+def test_cores_acompanham_o_card_e_nao_o_trecho():
+    doc = Documento(Estado("", (Card("e1", "ABC", (("escuro", LARANJA),)),)), novo_id=iter("nm").__next__)
+    doc.editar_card("e1", 3, 3, "D")
+    doc.mover_card("e1", "direita", 0)
+    assert doc.estado.localizar("e1")[2] == Card("e1", "ABCD", (("escuro", LARANJA),))
+    doc.extrair_para_card("e1", 0, 1, "esquerda", 0)
+    assert doc.estado.localizar("n")[2].cores == ()          # o trecho tirado começa sem cores próprias
+    doc.mover_para_texto("e1", 0)
+    doc.desfazer()                                           # o card volta com as cores
+    assert doc.estado.localizar("e1")[2].cores == (("escuro", LARANJA),)
+
+
+def test_cores_mudadas_fora_de_ordem_sao_inconsistentes():
+    estado = Estado("", (Card("e1", "A"),))
+    with pytest.raises(EstadoInconsistente):
+        TrocaCoresCard("e1", "escuro", LARANJA, None).aplicar(estado)
+
+
+def test_documento_recusa_cores_malformadas():
+    with pytest.raises(ErroOperacao):
+        Documento(Estado("", (Card("e1", "A", (("escuro", LARANJA), ("claro", BRANCO))),)))
+    with pytest.raises(ErroOperacao):
+        Documento(Estado("", (Card("e1", "A", (("escuro", "#000000"),)),)))
