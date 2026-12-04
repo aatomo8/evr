@@ -92,7 +92,7 @@ def test_primeira_vez_cria_um_projeto_na_pasta_oculta(iniciar, tmp_path):
     c = iniciar()
     assert c.projeto.interno and c.projeto.nome == "Sem título"
     assert c.janela.titulo.text() == "Sem título" and "Sem título" in c.janela.windowTitle()
-    assert "Salvo automaticamente na pasta do EVR" in c.janela.aviso.text()
+    assert "Salvo automaticamente na pasta do EVR" in c.janela.mensagem
     assert c.janela.acao_salvar.isEnabled() and c.janela.acao_novo.text() == "&Novo projeto…"
     assert c.janela.acao_abrir.text() == "&Projetos…"
 
@@ -103,7 +103,7 @@ def test_digitar_salva_sozinho_depois_da_pausa(iniciar):
     assert c.salvamento.pendente
     esperar_salvo(c)
     assert no_disco(c).texto == "abc"
-    assert "Salvo automaticamente" in c.janela.aviso.text()
+    assert "Salvo automaticamente" in c.janela.mensagem
 
 
 def test_escrever_sem_parar_tambem_salva(iniciar):
@@ -142,7 +142,9 @@ def test_mudanca_externa_para_o_salvamento_e_fechar_pergunta(iniciar, tmp_path):
     c.projeto.arquivo.write_text(arquivo.serializar(Estado("de fora")), encoding="utf-8")
     digitar(c, "meu")
     assert esperar(lambda: c.salvamento.parado, 3000)
-    assert "mudado por outro programa" in c.janela.aviso.text()
+    assert "mudado fora do EVR" in c.janela.mensagem
+    assert c.janela.aviso.text() == c.janela.mensagem        # o alerta cabe inteiro no canto
+    assert c.janela.aviso.property("alerta")                 # em destaque no canto do menu
     assert no_disco(c).texto == "de fora"
     c.respostas.perguntas.append(None)                    # cancelar: a janela continua
     c.janela.close()
@@ -222,7 +224,7 @@ def test_salvar_como_leva_o_projeto_e_continua_salvando_la(iniciar, tmp_path):
     assert c.salvar_como()
     assert c.respostas.feitas[-1] == tmp_path / "documentos" / "Sem título"
     assert not antigo.exists() and arquivo.abrir(destino / ARQUIVO_ROTEIRO).texto == "abc"
-    assert str(destino) in c.janela.aviso.text() and c.janela.titulo.text() == "Roteiro"
+    assert str(destino) in c.janela.mensagem and c.janela.titulo.text() == "Roteiro"
     digitar(c, "d")
     esperar_salvo(c)
     assert arquivo.abrir(destino / ARQUIVO_ROTEIRO).texto == "abcd"

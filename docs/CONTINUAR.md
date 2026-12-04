@@ -13,7 +13,8 @@
 - **Projetos e salvamento automático (04/12, implementados no protótipo):** cada projeto é uma pasta com o
   `roteiro.md` dentro; modelo híbrido, como o "hot exit" do Sublime Text. Arquivo → Projetos lista os projetos.
 - **Números das linhas (04/12):** por parágrafo escrito, na margem; linhas vazias não contam.
-- **Área útil (04/12):** o título saiu da tela; fica na barra de título e, em tela cheia, no canto do menu. Detalhes em [PROTOTIPO.md](PROTOTIPO.md#projetos-e-salvamento-automático).
+- **Área útil (04/12):** o título e o rodapé saíram da tela; o nome e a situação ficam no canto do menu (e o nome
+  também na barra de título). Avisos longos são encurtados no meio, com o texto inteiro na dica. Detalhes em [PROTOTIPO.md](PROTOTIPO.md#projetos-e-salvamento-automático).
 - **Cores personalizadas (04/12, implementadas no protótipo):** perfis globais com fundo, texto e negrito; cada card
   pode ter cores próprias **por perfil**; a etiqueta do card virou faixa. O negrito vale para todo o texto e é só de
   exibição. Detalhes em [PROTOTIPO.md](PROTOTIPO.md#cores-personalizadas).
@@ -31,7 +32,7 @@
 | 4. Arrastar e soltar, incluindo tirar um trecho do card | Pronta; falta testar com mouse e touchpad reais |
 | 5. Medição e uso real | Medida e **reprovada no desempenho**; falta o uso real |
 
-Última execução completa: **621 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. O trabalho foi commitado em 04/12/2026, mas o repositório ainda não
+Última execução completa: **624 testes aprovados**, 64 deles para garantir que marcas de Markdown sejam texto comum. O trabalho foi commitado em 04/12/2026, mas o repositório ainda não
 tem remoto: os arquivos existem só neste computador. O protótipo não salva roteiros.
 
 ## Próximos passos, em ordem

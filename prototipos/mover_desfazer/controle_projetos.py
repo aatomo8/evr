@@ -154,10 +154,9 @@ class ControleProjetos:
             return
         s, projeto = self.salvamento, self.projeto
         if s.parado:
-            texto = ("O arquivo foi mudado por outro programa, e o salvamento automático parou. Use Salvar como, "
-                     "ou Salvar agora para gravar por cima.")
+            texto = "Salvamento parado: o arquivo foi mudado fora do EVR. Use Salvar agora ou Salvar como."
         elif s.erro is not None:
-            texto = f"Não foi possível salvar ({s.erro}). Uma nova tentativa será feita na próxima mudança."
+            texto = f"Não foi possível salvar; nova tentativa na próxima mudança. ({s.erro})"
         elif s.gravando:
             texto = "Salvando…"
         else:
@@ -167,6 +166,7 @@ class ControleProjetos:
         if self.janela.windowTitle() != titulo:
             self.janela.definir_titulo(projeto.nome, titulo)
         self.janela.AVISO = texto
+        self.janela.AVISO_ALERTA = s.parado or s.erro is not None
         self.janela._avisar(texto)
 
     # ------------------------------------------------------------------ gravar o atual antes de sair dele

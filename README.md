@@ -56,8 +56,9 @@ Extensível por pacotes (Windows · Linux · macOS).
 - **Números das linhas:** cada linha escrita do roteiro (cada parágrafo, terminado com Enter) tem um número na margem
   esquerda; as linhas vazias não recebem número nem contam. Não depende da largura da coluna. É só de exibição: não
   entra no texto nem na exportação. Exibir → Números das linhas esconde.
-- **Área útil:** o máximo de espaço para o texto. O nome do roteiro fica na barra de título da janela e, em tela
-  cheia (quando ela some), no canto da barra de menu. O menu superior continua sempre visível.
+- **Área útil:** o máximo de espaço para o texto, sem título nem rodapé na tela. O nome do roteiro fica na barra de
+  título da janela e, em tela cheia (quando ela some), no canto da barra de menu. A situação (salvo, avisos) fica no
+  mesmo canto; um problema ao salvar aparece em destaque. O menu superior continua sempre visível.
 - **Salvamento automático:** em segundo plano, depois de uma pausa na escrita ou a cada 30 s sem pausa, e ao fechar.
   Nunca grava por cima de uma mudança feita por outro programa, impede abrir o mesmo projeto em duas janelas e
   guarda cópias de segurança.

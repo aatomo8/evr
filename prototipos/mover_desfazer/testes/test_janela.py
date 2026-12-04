@@ -251,7 +251,7 @@ def test_colar_usa_so_o_texto_e_avisa_quando_recusa(abrir):
     dados.setText("p﷐q")
     janela.veio.insertFromMimeData(dados)
     conferir(janela)
-    assert janela.documento.estado == antes and "Nada foi colado" in janela.aviso.text()
+    assert janela.documento.estado == antes and "Nada foi colado" in janela.mensagem
 
 
 def test_acento_so_entra_no_historico_quando_confirmado(abrir):
@@ -309,7 +309,7 @@ def test_nada_muda_durante_a_composicao(abrir, acao):
     antes = janela.documento.estado, janela.documento.total_desfazer, janela.documento.total_refazer
     compor(janela, "´")
     {"desfazer": janela.desfazer, "refazer": janela.refazer, "guardar": lambda: janela._guardar("direita")}[acao]()
-    assert janela.veio.compondo and "Termine o acento" in janela.aviso.text()
+    assert janela.veio.compondo and "Termine o acento" in janela.mensagem
     assert (janela.documento.estado, janela.documento.total_desfazer, janela.documento.total_refazer) == antes
     compor(janela, confirmado="á")
     conferir(janela)
@@ -652,7 +652,7 @@ def test_acento_no_card_sobre_selecao_e_um_passo_e_bloqueia_as_acoes(abrir):
     for acao in (janela.desfazer, janela._apagar, lambda: janela._para_lado("direita"),
                  lambda: janela._para_texto(copiar=False)):
         acao()
-        assert editor.compondo and "Termine o acento" in janela.aviso.text()
+        assert editor.compondo and "Termine o acento" in janela.mensagem
     janela._arrastar_card("c")
     assert not janela.recebendo and janela.documento.total_desfazer == 0
     compor_em(editor, confirmado="é")
@@ -891,7 +891,7 @@ def test_arrastar_o_texto_inteiro_move_o_card_e_nao_deixa_outro_vazio(abrir):
 def test_so_espacos_do_card_nao_viram_outro(abrir):
     janela = abrir(COM_TRECHO)
     arrastar_trecho_do_card(janela, ate_a_coluna(janela, "direita", 0), 3, 4)
-    assert janela.documento.estado == COM_TRECHO and "algum texto" in janela.aviso.text()
+    assert janela.documento.estado == COM_TRECHO and "algum texto" in janela.mensagem
 
 
 @pytest.mark.parametrize("codigo, modificadores, esquerda, direita, texto", [
@@ -1319,7 +1319,7 @@ def test_soltar_so_espacos_avisa_e_nao_muda_nada(abrir):
     janela = abrir(Estado("abc def"))
     selecionar(janela, 3, 4)
     arrastar_com(janela, janela._arrastar_trecho, ate_a_coluna(janela, "direita", 0))
-    assert janela.documento.estado == Estado("abc def") and "algum texto" in janela.aviso.text()
+    assert janela.documento.estado == Estado("abc def") and "algum texto" in janela.mensagem
 
 
 def test_conteudo_de_fora_e_recusado(abrir):
@@ -1350,7 +1350,7 @@ def test_mudanca_durante_o_arraste_cancela_o_movimento(abrir):
     janela._arrastar_card("e1")
     QApplication.processEvents()
     assert [c.id for c in janela.documento.estado.esquerda] == ["e1"]
-    assert janela.documento.total_desfazer == 1 and "mudou durante" in janela.aviso.text()
+    assert janela.documento.total_desfazer == 1 and "mudou durante" in janela.mensagem
 
 
 def test_nao_arrasta_durante_a_composicao(abrir):
@@ -1813,7 +1813,7 @@ def test_preferencias_ilegiveis_avisam(abrir, tmp_path):
     caminho = tmp_path / "perfis.json"
     caminho.write_text("{", encoding="utf-8")
     janela = abrir(preferencias=Preferencias(caminho))
-    assert "não puderam ser lidas" in janela.aviso.text() and janela.tema is j.estudo.ESCURO
+    assert "não puderam ser lidas" in janela.mensagem and janela.tema is j.estudo.ESCURO
 
 
 def test_dialogo_de_cores(app):
@@ -1871,3 +1871,34 @@ def test_numeros_podem_ser_escondidos(abrir):
     janela.veio.grab()
     janela.acao_numeros.trigger()
     assert janela.veio.mostrar_numeros
+
+
+# ====================================================================== situação no canto do menu
+
+def test_situacao_fica_no_canto_do_menu_e_nao_no_rodape(abrir):
+    janela = abrir()
+    barra = janela.layout().menuBar()
+    assert barra.cornerWidget(Qt.TopRightCorner) is janela.canto
+    assert janela.canto.isAncestorOf(janela.aviso) and janela.canto.isAncestorOf(janela.titulo)
+    assert janela.layout().count() == 1                       # só o divisor: nenhuma linha de rodapé
+    assert janela.aviso.text() == janela.mensagem == janela.AVISO
+
+
+def test_aviso_longo_e_encurtado_com_o_texto_inteiro_na_dica(abrir):
+    janela = abrir()
+    longo = "início " + "x" * 400 + " fim"
+    janela._avisar(longo)
+    assert janela.mensagem == longo and janela.aviso.toolTip() == longo
+    assert janela.aviso.text() != longo and janela.aviso.text().startswith("início") \
+        and janela.aviso.text().endswith("fim")
+    janela._avisar("curto")
+    assert janela.aviso.text() == "curto" and janela.aviso.toolTip() == ""
+
+
+def test_alerta_so_no_aviso_padrao_marcado(abrir):
+    janela = abrir()
+    janela.AVISO, janela.AVISO_ALERTA = "parado", True
+    janela._avisar("parado")
+    assert janela.aviso.property("alerta")
+    janela._avisar("outra mensagem")
+    assert not janela.aviso.property("alerta")

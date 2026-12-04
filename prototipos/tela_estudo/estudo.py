@@ -121,6 +121,8 @@ def estilo(t: Tema) -> str:
         QLabel {{ color: {t.na_mesa}; background: transparent; }}
         QLabel[suave="true"] {{ color: {t.na_mesa_suave}; }}
         #titulo_roteiro {{ padding: 0 14px; }}
+        #aviso {{ padding: 0 6px; }}
+        QLabel#aviso[alerta="true"] {{ color: {t.foco}; font-weight: 600; }}
         QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
         QPushButton {{
             color: {t.na_mesa}; background: transparent; border: 2px solid transparent; padding: 5px 9px; }}
@@ -605,15 +607,24 @@ class TelaEstudo(QWidget):
         self.divisor.restaurar.connect(self._largura_padrao)
         self.divisor.largura_mudou.connect(self._distribuir)
 
-        self.aviso = QLabel(self.AVISO)
+        # A situação (salvo, avisos) também fica no canto do menu, e não em um rodapé: mais altura para o texto.
+        self.aviso = QLabel()
+        self.aviso.setObjectName("aviso")
         self.aviso.setFont(fonte(INTERFACE, 10))
         self.aviso.setProperty("suave", True)
+        self.canto = QWidget()
+        linha_canto = QHBoxLayout(self.canto)
+        linha_canto.setContentsMargins(0, 0, 0, 0)
+        linha_canto.setSpacing(0)
+        linha_canto.addWidget(self.aviso)
+        linha_canto.addWidget(self.titulo)
+        self.mensagem = ""
         coluna = QVBoxLayout(self)
         coluna.setMenuBar(self._criar_menu())
-        coluna.setContentsMargins(22, 10, 22, 8)
-        coluna.setSpacing(8)
+        coluna.setContentsMargins(22, 10, 22, 10)
+        coluna.setSpacing(0)
         coluna.addWidget(self.divisor, 1)
-        coluna.addWidget(self.aviso)
+        self._avisar(self.AVISO)
 
         self._mostrar_lados()
         self.veio.barra.guardar.connect(self._guardar)
@@ -626,9 +637,14 @@ class TelaEstudo(QWidget):
         self.titulo.setText(nome)
         self.titulo.setToolTip(nome)
         self.setWindowTitle(janela)
-        barra = self.layout().menuBar()
-        barra.setCornerWidget(self.titulo, Qt.TopRightCorner)   # refaz a medida do canto para o texto novo
-        self.titulo.adjustSize()
+        self._remedir_canto()
+
+    def _remedir_canto(self) -> None:
+        barra = self.layout().menuBar() if self.layout() is not None else None
+        if barra is None:
+            return
+        self.canto.adjustSize()
+        barra.setCornerWidget(self.canto, Qt.TopRightCorner)    # refaz a medida do canto para o texto novo
         barra.adjustSize()
         barra.update()
 
@@ -695,7 +711,7 @@ class TelaEstudo(QWidget):
 
         ajuda = menu("A&juda")
         item(ajuda, "&Sobre o EVR", None, self._sobre)
-        barra.setCornerWidget(self.titulo, Qt.TopRightCorner)
+        barra.setCornerWidget(self.canto, Qt.TopRightCorner)
         return barra
 
     @staticmethod
@@ -748,8 +764,22 @@ class TelaEstudo(QWidget):
         self.divisor.tema = self.tema
         self.setStyleSheet(estilo(self.tema))
 
-    def _avisar(self, texto: str) -> None:
-        self.aviso.setText(texto)
+    AVISO_ALERTA = False                                 # o aviso padrão pede atenção (ex.: salvamento parado)
+    LARGURA_AVISO = 620
+
+    def _avisar(self, texto: str, alerta: bool | None = None) -> None:
+        """No canto do menu. Texto longo é encurtado no meio; o inteiro aparece ao passar o mouse."""
+        if alerta is None:
+            alerta = self.AVISO_ALERTA and texto == self.AVISO
+        self.mensagem = texto
+        curto = QFontMetrics(self.aviso.font()).elidedText(texto, Qt.ElideMiddle, self.LARGURA_AVISO)
+        self.aviso.setText(curto)
+        self.aviso.setToolTip(texto if curto != texto else "")
+        if bool(self.aviso.property("alerta")) != alerta:
+            self.aviso.setProperty("alerta", alerta)
+            self.aviso.style().unpolish(self.aviso)
+            self.aviso.style().polish(self.aviso)
+        self._remedir_canto()
 
     # ------------------------------------------------------------------ divisão da tela (como no PMT)
     def _mostrar_lados(self) -> None:
