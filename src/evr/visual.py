@@ -8,13 +8,15 @@ Usa apenas QtCore, QtGui e QtWidgets (veja docs/INTERFACE.md).
 
 from __future__ import annotations
 
+import math
 import random
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (QActionGroup, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication, QKeySequence,
+from PySide6.QtGui import (QActionGroup, QColor, QFont, QFontDatabase, QFontMetrics, QFontMetricsF,
+                           QGuiApplication, QKeySequence,
                            QPainter, QPen, QPolygonF, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextLayout, QTextOption)
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMenu, QMenuBar, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSplitter, QSplitterHandle,
@@ -366,7 +368,9 @@ class Recorte(QWidget):
         return max(1, total)
 
     def _dispor(self) -> None:
-        altura_linha = QFontMetrics(self.campo.font()).lineSpacing()
+        # O editor arredonda a altura de cada linha para cima; o lineSpacing() inteiro arredonda para o mais próximo
+        # e, com algumas fontes e DPIs (no Windows, por exemplo), deixava o card 1 px menor por linha.
+        altura_linha = math.ceil(QFontMetricsF(self.campo.font()).lineSpacing())
         margens = self.coluna.contentsMargins()
         longo = self._contar_linhas(self.MAX_LINHAS + 1) > self.MAX_LINHAS
         self.botao.setVisible(longo)

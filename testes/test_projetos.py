@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import sys
 
 import pytest
 
@@ -116,6 +117,11 @@ def test_mudanca_de_outro_programa_nunca_e_sobrescrita(bib):
     p.fechar()
 
 
+# No Windows, um .evr aberto (o SQLite o mantém aberto) não pode ser apagado, trocado nem movido por outro programa.
+ABERTO_NO_WINDOWS = pytest.mark.skipif(sys.platform == "win32", reason="o Windows não deixa mexer num arquivo aberto")
+
+
+@ABERTO_NO_WINDOWS
 def test_arquivo_apagado_e_recriado_so_com_confirmacao(bib):
     p = bib.criar("Projeto")
     identificador = p.identificador
@@ -130,6 +136,7 @@ def test_arquivo_apagado_e_recriado_so_com_confirmacao(bib):
     assert ler_roteiro(p.caminho) == Estado("depois")
 
 
+@ABERTO_NO_WINDOWS
 def test_arquivo_trocado_por_outro_que_nao_e_do_evr_nunca_e_sobrescrito(bib):
     p = bib.criar("Projeto")
     p.caminho.unlink()
@@ -142,6 +149,7 @@ def test_arquivo_trocado_por_outro_que_nao_e_do_evr_nunca_e_sobrescrito(bib):
     p.fechar()
 
 
+@ABERTO_NO_WINDOWS
 def test_projeto_movido_por_fora_enquanto_aberto(bib, tmp_path):
     p = bib.criar("Projeto")
     movido = tmp_path / "movido.evr"
@@ -281,7 +289,8 @@ def test_importar_pasta_sem_roteiro_comeca_vazio(bib, tmp_path):
     p.fechar()
 
 
-@pytest.mark.parametrize("problema", ["roteiro inválido", "nome inválido"])
+@pytest.mark.parametrize("problema", ["roteiro inválido", pytest.param("nome inválido", marks=pytest.mark.skipif(
+    sys.platform == "win32", reason="o próprio Windows não cria a pasta 'fim.'"))])
 def test_importar_pasta_com_problema_nao_cria_nada(bib, tmp_path, problema):
     pasta = tmp_path / "Ruim"
     pasta.mkdir()

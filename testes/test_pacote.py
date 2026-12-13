@@ -166,8 +166,7 @@ def test_mudanca_de_outro_programa_e_detectada(novo, tmp_path):
 
 
 # No Windows, um arquivo aberto (o SQLite o mantém aberto) não pode ser movido nem apagado: não há o que detectar.
-@pytest.mark.parametrize("como", [pytest.param("mover", marks=NO_WINDOWS), pytest.param("apagar", marks=NO_WINDOWS),
-                                  "trocar"])
+@pytest.mark.parametrize("como", [pytest.param(c, marks=NO_WINDOWS) for c in ("mover", "apagar", "trocar")])
 def test_arquivo_movido_apagado_ou_trocado_e_detectado(novo, tmp_path, como):
     p = novo()
     caminho = p.caminho

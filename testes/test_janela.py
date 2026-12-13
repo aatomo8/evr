@@ -1571,7 +1571,10 @@ def test_colunas_que_aparecem_e_somem_nao_tiram_o_leitor_do_lugar(abrir, paragra
             janela.recebendo = recebendo
             janela._mostrar_lados()
             QApplication.processEvents()
-            assert abs(no_topo() - inicial) < 250        # no máximo, cerca de uma linha em tela larga
+            assert abs(no_topo() - inicial) < 250, (     # no máximo, cerca de uma linha em tela larga
+                f"topo {no_topo()} (era {inicial}); barra {barra.value()}/{barra.maximum()}; "
+                f"documento {janela.veio.document().size().height():.0f}; janela {janela.width()}; "
+                f"veio {janela.veio.viewport().width()}; recebendo {recebendo}")
     assert abs(no_topo() - inicial) < 20                 # sem ir subindo ou descendo aos poucos
 
 
@@ -2433,7 +2436,10 @@ def test_barra_formato_espera_soltar_e_o_proximo_movimento(abrir, sobe):
         assert barra.geometry().bottom() < rect.top()
     else:
         assert barra.y() > rect.bottom()
-    assert abs(barra.geometry().center().x() - (soltou.x() + 30)) <= 1   # centrada no mouse
+    # Centrada no mouse, sem sair da página (com fontes mais largas, como no Windows, ela encosta na margem).
+    largura = barra.width()
+    esperado = max(4, min(soltou.x() + 30 - largura // 2, veio.viewport().width() - largura - 12))
+    assert abs(barra.x() - esperado) <= 1
     assert "rgba(" in janela.styleSheet() and ", 217)" in janela.styleSheet()   # fundo com 85% de opacidade
 
 
@@ -2716,3 +2722,33 @@ def test_enter_no_comeco_de_linha_do_meio_leva_o_cursor_com_o_texto(abrir):
     selecionar(janela, 4)
     tecla(janela, Qt.Key_Return)
     assert janela.documento.estado.texto == "abc\n\ndef" and janela.veio.posicao() == 5
+
+
+@pytest.mark.parametrize("colado", ["x", "﻿x"])                # o mesmo texto, ou igual depois de limpo
+@pytest.mark.parametrize("onde", ["roteiro", "card"])
+def test_colar_o_mesmo_texto_sobre_formatacao_nao_desalinha_a_tela(abrir, onde, colado):
+    """O Qt troca o trecho formatado pelo colado, sem formatação; o documento não muda, e a tela volta a mostrá-lo."""
+    italico = ((0, 1, "italico"),)
+    if onde == "roteiro":
+        janela = abrir(Estado("x", formatos=italico))
+        selecionar(janela, 0, 1)
+    else:
+        janela = abrir(Estado("t", (Card("c", "x", formatos=italico),)))
+        selecionar_no_card(janela, "c", 0, 1)
+    QApplication.clipboard().setText(colado)
+    tecla(janela, Qt.Key_V, CTRL)
+    QApplication.processEvents()
+    assert janela.documento.total_desfazer == 0
+    conferir(janela)
+
+
+@pytest.mark.parametrize("familia, tamanho", [(j.visual.LEITURA, 10), (j.visual.INTERFACE, 12.5)])
+def test_card_mostra_todas_as_linhas_com_medidas_fracionarias(abrir, familia, tamanho):
+    """O editor arredonda a altura de cada linha para cima: com estas fontes (e no Windows), o lineSpacing() inteiro
+    deixava o card 1 px menor por linha, com rolagem já na segunda."""
+    janela = abrir(Estado("x", (Card("c", "1\n2\n3\n4"),)))
+    recorte = janela.esquerda.recortes[0]
+    recorte.campo.setFont(j.visual.fonte(familia, tamanho))
+    recorte._dispor()
+    QApplication.processEvents()
+    assert tudo_visivel(recorte.campo)

@@ -329,8 +329,13 @@ class EdicaoLigada:
 
     def _registrar(self) -> None:
         atual = self.texto()
-        if atual == self.espelho or self.ao_editar is None:
-            return                                       # só o formato mudou
+        if self.ao_editar is None:
+            return
+        if atual == self.espelho:
+            # Nenhum texto mudou, mas o Qt pode ter trocado a formatação (colar o mesmo texto sobre um trecho em
+            # itálico, por exemplo): o documento não mudou, então a tela volta a mostrá-lo.
+            QTimer.singleShot(0, self, self.restaurar)   # fora do aviso de mudança do Qt
+            return
         cursor = posicao_documento(atual, self.textCursor().position())
         inicio, fim, novo = diferenca(self.espelho, atual, cursor, self._selecao)
         formato_novo = self.formatos_da_tela(inicio, inicio + len(novo), atual)
