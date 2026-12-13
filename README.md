@@ -7,8 +7,33 @@ Extensível por pacotes (Windows · Linux · macOS).
 
 > **Para retomar o trabalho:** [docs/CONTINUAR.md](docs/CONTINUAR.md).
 >
-> **Estado: planejamento.** Só há um [protótipo descartável](docs/PROTOTIPO.md) e uma [tela de estudo](prototipos/tela_estudo/estudo.py). O que está em **Decidido** foi definido;
-> o restante é proposta e pode mudar.
+> **Estado: versão 0.1, a primeira para Linux e Windows.** Ainda inicial: guarde cópias dos roteiros importantes. O
+> desempenho com roteiros muito longos ainda não atinge a meta. Como se chegou aqui: [docs/HISTORICO.md](docs/HISTORICO.md).
+> O que está em **Decidido** foi definido; o restante é proposta e pode mudar.
+
+## Rodar, testar e gerar o build
+
+Exige [uv](https://docs.astral.sh/uv/). Na pasta do projeto:
+
+```bash
+uv run evr [ARQUIVO]                                 # abre o EVR (ARQUIVO: um projeto .evr, opcional)
+QT_QPA_PLATFORM=offscreen uv run pytest -q           # testes, sem abrir janelas
+uv run --group build pyinstaller evr.spec --noconfirm  # build em dist/EVR/ (no sistema em que rodar)
+```
+
+Os projetos ficam na pasta de dados do sistema: `~/.local/share/EVR` no Linux, `%APPDATA%\EVR` no Windows.
+
+O GitHub Actions ([build.yml](.github/workflows/build.yml)) roda os testes no Linux e no Windows e gera os dois
+builds. Numa tag `vX.Y.Z`, cria uma Release em rascunho com `EVR-linux-x86_64.tar.gz` e `EVR-windows-x86_64.zip`.
+Licenças de terceiros: [licencas/TERCEIROS.md](licencas/TERCEIROS.md).
+
+```
+src/evr/       o programa (app.py é a entrada; visual.py, os temas e a mesa; janela.py, o editor)
+testes/        testes automáticos (pytest)
+ferramentas/   testes com mouse e teclado reais (Xephyr) e defeitos propositais
+licencas/      textos e avisos das licenças, copiados para o build
+docs/          decisões, histórico e o ponto de retomada
+```
 
 ## Decidido
 
@@ -23,10 +48,34 @@ Extensível por pacotes (Windows · Linux · macOS).
   significa e pode mudar de ideia; o EVR não define categorias fixas.
 - **Interface:** PySide6, com as [condições da LGPLv3](docs/INTERFACE.md).
 - **Editor do roteiro:** `QTextEdit`.
-- **Sem Markdown no editor por enquanto:** a exportação usa Markdown, e misturar os dois pode causar conflitos. No
-  roteiro e nos cards, marcas como `#`, `**` e `:::` são texto comum: não formatam nada e não são apagadas.
+- **Metadados do projeto (05/12, como no PMT-cross):** campos livres, chave → texto ou lista de textos, em
+  Arquivo → Metadados…. Ficam no cabeçalho do roteiro (`[metadados]`, TOML). Confirmar o diálogo é um passo do
+  histórico; chave repetida ou valor sem chave impedem salvar, com o motivo.
+- **Formatação de trechos (mudou em 05/12; antes não havia):** negrito, itálico, sublinhado e marca-texto em trechos
+  do roteiro e dos cards, pela **BarraFormato**, que aparece junto da seleção (inspirada na Minibarra de Ferramentas do Word) e por Ctrl+B,
+  Ctrl+I, Ctrl+U; Ctrl+Espaço limpa. A formatação anda com o texto (mover para card, desfazer) e é gravada como
+  Markdown (`**negrito**`, `*itálico*`). **Marcas digitadas continuam texto comum:** `#`, `**` e `:::` escritos à mão
+  não formatam nada e não são apagados (no arquivo, são protegidos com `\`). Colar de outros programas traz só
+  negrito, itálico, sublinhado e marca-texto. Em construção, por etapas: veja [CONTINUAR](docs/CONTINUAR.md).
 - **Cards longos:** um card pode ter um texto enorme e, nesse caso, tem rolagem própria.
-- **Sem tempo de fala:** ele varia de pessoa para pessoa, então o EVR não calcula nem mostra estimativas.
+- **Tempo de fala (mudou em 04/12; antes não havia):** como a velocidade varia de pessoa para pessoa, ela é um ajuste
+  visível em palavras por minuto (de 100 a 200, começando em 150), e todo tempo aparece como estimativa ("~"). Uma
+  **sequência** é um bloco de linhas seguidas, sem linha vazia entre elas; a duração de cada uma fica na margem
+  direita, na primeira linha do bloco (Exibir → Duração das sequências esconde). A barra de edição mostra o tempo do
+  roteiro inteiro ou do trecho selecionado. Só conta o veio principal, não os cards.
+- **Vídeo gravado e live desde o início (10/12):** o núcleo atende os dois usos do roteiro falado.
+  - **Marcações do roteiro** (Editar → Marcações do roteiro): **não falado** (`Ctrl+Shift+N`; instruções de
+    gravação, de edição ou de cena) e **título de seção** (`Ctrl+Shift+T`; vale para a linha inteira). Nenhum dos
+    dois conta no tempo nem nas palavras. São estilos como o negrito: andam com o texto, entram no desfazer e são
+    gravados como `%%não falado%%` e `§§título§§`.
+  - **Tempo fixo** (`Ctrl+Shift+P`): `+M:SS` dentro de um trecho não falado ou de um título soma um tempo que não vem
+    de palavras (intervalo, demonstração, perguntas do público). Na fala, o mesmo texto é texto comum.
+  - **Escaleta e capítulos** (Exibir, `Ctrl+E`): cada seção com início e duração; na live, também o horário a partir
+    da hora de início. Copia os capítulos (`M:SS Título`, para a descrição) ou a escaleta (tabulações).
+    Os tempos são estimativas: num vídeo editado, os capítulos precisam ser conferidos no vídeo final.
+  - **Exportar fala** (Arquivo, `Ctrl+Shift+E`): só o texto falado, em `.txt`, sem cards, títulos, trechos não
+    falados nem formatação. Serve para teleprompter.
+  - **Localizar** (`Ctrl+F`, `F3`, `Shift+F3`): no roteiro e nos cards, sem diferenciar maiúsculas nem acentos.
 - **Layout do PMT:** o veio principal fica no centro, com divisórias que redimensionam as áreas. Cada coluna sem
   cards desaparece; sem nenhum card, o veio ocupa a largura toda. Com as duas, o padrão são três partes iguais.
 - **Cor do tema:** o padrão é o escuro. Em Exibir → Cor do tema, há Claro, Sistema, Escuro e os perfis criados.
@@ -34,7 +83,8 @@ Extensível por pacotes (Windows · Linux · macOS).
 - **Perfis de cor:** cada perfil tem cor de fundo, cor do texto e negrito. Claro e Escuro podem ser ajustados e
   restaurados, mas não excluídos; os outros são criados por quem escreve. As demais cores da tela são calculadas a
   partir do fundo e do texto. Um atalho alterna entre os perfis. Os perfis ficam nas preferências do computador.
-- **Negrito:** é de exibição e vale para todo o texto. Não acrescenta marcas ao texto nem à exportação.
+- **Negrito:** é de exibição e vale para todo o texto. Não acrescenta marcas ao texto nem à exportação. Ele
+  engrossa o peso escolhido (+300): fina com negrito continua mais fina que normal com negrito.
 - **Cores do card:** cada card pode ter fundo, texto e negrito próprios, **um conjunto por perfil**. Sem cores para o
   perfil atual, o card segue o perfil. As cores ficam no roteiro e entram no histórico de desfazer.
 - **Tela cheia:** o EVR sempre abre em tela cheia.
@@ -48,17 +98,38 @@ Extensível por pacotes (Windows · Linux · macOS).
   - **TV:** os apresentadores e o que cada um fala.
   - **Séries e cinema:** o roteiro principal, com o registro das personas de cada personagem.
   - **IA** e **transcrição por voz**.
-- **Projeto:** um projeto é uma **pasta com o roteiro (`roteiro.md`) dentro**; o nome do projeto é o da pasta. Um
-  projeto novo nasce na pasta oculta do app (AppData no Windows, Application Support no macOS, `~/.local/share` no
-  Linux) e é salvo sozinho. Arquivo → Salvar como cria a pasta do projeto onde a pessoa escolher, e o salvamento
-  automático passa a gravar lá. Ao abrir, o EVR reabre o último projeto. Arquivo → Projetos lista as pastas da pasta
-  oculta e os recentes de outros lugares.
+- **Projeto (13/12):** um projeto é **um arquivo só, `NOME.evr`**, que a pessoa move e copia como um objeto, em
+  qualquer sistema. Por dentro é um banco **SQLite** com os arquivos do projeto na tabela `sqlar` (o formato "SQLite
+  Archive", sem compressão): o roteiro (`roteiro.md`, no formato `evr/1`) e, depois, pastas, outros Markdown e
+  pesquisas. Diário `DELETE` (nunca WAL: fora de uma gravação, o arquivo está sempre completo e sozinho),
+  `application_id` próprio, `user_version` e `auto_vacuum` incremental. Quem tiver a ferramenta `sqlite3` extrai tudo
+  sem o EVR (`sqlite3 ARQUIVO -Ax`); Arquivo → Exportar como pasta faz o mesmo pelo EVR.
+  Um projeto novo nasce na pasta oculta do app (AppData no Windows, Application Support no macOS, `~/.local/share` no
+  Linux) e é salvo sozinho. Arquivo → Salvar como **move** o projeto da pasta oculta para onde a pessoa escolher, e o
+  salvamento automático passa a gravar lá; os recentes lembram o lugar. **Nenhum caminho fica dentro do arquivo:** o
+  lugar do projeto é sempre onde ele foi aberto, então um projeto levado para outro computador ou sistema grava no
+  lugar novo. Ao abrir, o EVR reabre o último projeto. Arquivo → Projetos lista os da pasta oculta e os recentes de
+  outros lugares; ali se abre um arquivo, importa uma pasta, renomeia, manda para a lixeira ou apaga de vez.
 - **Números das linhas:** cada linha escrita do roteiro (cada parágrafo, terminado com Enter) tem um número na margem
   esquerda; as linhas vazias não recebem número nem contam. Não depende da largura da coluna. É só de exibição: não
   entra no texto nem na exportação. Exibir → Números das linhas esconde.
-- **Área útil:** o máximo de espaço para o texto, sem título nem rodapé na tela. O nome do roteiro fica na barra de
+- **Texto aparado:** no roteiro e nos cards, no máximo uma linha vazia seguida, nenhuma no começo ou no fim, e
+  nenhum espaço no fim das linhas. É garantido enquanto se escreve (Enter, apagar, colar, recortar), sem mudar nada
+  escondido: Enter a mais numa linha vazia não faz nada. Enter no começo de uma linha, quando a linha vazia
+  acima dela seria aparada (no começo do texto ou depois de outra vazia), deixa o cursor nessa linha nova, para
+  escrever ali (mudou em 10/12: antes não havia como criar uma nova linha 1). A linha do cursor é a exceção
+  enquanto se está nela, e é aparada ao sair. Um Ctrl+Z desfaz a edição e o acabamento juntos. Textos antigos só mudam onde se edita, ou com
+  Editar → Aparar texto.
+- **Área útil:** o máximo de espaço para o texto, sem título na tela. O nome do roteiro fica na barra de
   título da janela e, em tela cheia (quando ela some), no canto da barra de menu. A situação (salvo, avisos) fica no
-  mesmo canto; um problema ao salvar aparece em destaque. O menu superior continua sempre visível.
+  mesmo canto; um problema ao salvar aparece em destaque. O menu superior continua sempre visível. O rodapé tem só a
+  barra de edição, que Exibir → Barra de edição esconde.
+- **Barra de edição:** uma linha baixa no rodapé, como uma barra de situação. Mostra as palavras do roteiro (ou do
+  trecho selecionado) e os ajustes rápidos da exibição: perfil de cores, tamanho, peso (de extrafina a seminegrito),
+  espaço entre letras, negrito e mostrar espaços (pontos e setas apagados, como no Sublime Text, e ¶ nas linhas
+  em branco; começa desligado). Clicar num valor abre as opções; rolar o mouse sobre ele passa para o vizinho.
+  `Ctrl+=`, `Ctrl+-` e `Ctrl+0` mudam o tamanho. Tamanho, peso e espaço valem para todos os perfis, são deste
+  computador e nunca entram no roteiro; os cards acompanham o roteiro na mesma proporção.
 - **Salvamento automático:** em segundo plano, depois de uma pausa na escrita ou a cada 30 s sem pausa, e ao fechar.
   Nunca grava por cima de uma mudança feita por outro programa, impede abrir o mesmo projeto em duas janelas e
   guarda cópias de segurança.
@@ -111,7 +182,7 @@ principal enxuto e encontra, quando precisar, tudo o que decidiu guardar.
 - Abertura sempre em tela cheia
 - Um único histórico de desfazer para texto, cards e etiquetas
 - Salvamento automático, recuperação após queda e detecção de mudanças feitas fora do app
-- Um arquivo por roteiro
+- Um arquivo por projeto (`.evr`), com o roteiro e os arquivos de apoio dentro
 - Importação de `pmt-roteiro-longo/1`
 - Exportação em Markdown só do veio principal; incluir os cards é uma opção
 - Modelo simples para roteiro falado
@@ -144,7 +215,8 @@ O fluxo precisa ser testado com um roteiro falado longo. Os gêneros das extens�
 
 1. **Nada importante se perde.** Nenhuma falha do app ou de uma extensão pode causar perda de texto ou de cards.
 2. **O veio principal vem primeiro.** Os cards ficam por perto sem atrapalhar a escrita.
-3. **Arquivos abertos.** O roteiro é um Markdown legível em qualquer editor.
+3. **Arquivos abertos.** O projeto é um SQLite com os arquivos dentro, no formato `sqlar`, que se extrai sem o EVR;
+   o roteiro, lá dentro, é um Markdown legível. Exportar como pasta devolve tudo como arquivos comuns.
 4. **Núcleo pequeno.** O que puder ser extensão, com uma API estável, não entra no núcleo.
 5. **Completo sem extensões.** O fluxo principal não depende de nenhum pacote.
 6. **Útil sem programar.** Modelos, etiquetas, temas e atalhos podem ser extensões sem código.
@@ -169,7 +241,7 @@ O fluxo precisa ser testado com um roteiro falado longo. Os gêneros das extens�
 
 | Fase | Entrega |
 |---|---|
-| 0. Definição | Escopo validado com roteiros reais e [protótipo de mover, desfazer e reabrir](docs/PROTOTIPO.md) |
+| 0. Definição | Escopo validado com roteiros reais e [protótipo de mover, desfazer e reabrir](docs/HISTORICO.md) |
 | 1. Núcleo | Documento, formato, operações e histórico, sem interface e com testes |
 | 2. Editor | Primeira versão descrita acima |
 | 3. Extensões | API, paleta de comandos e pacotes instalados de um arquivo |

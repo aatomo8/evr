@@ -1,0 +1,25 @@
+[project]
+name = "evr"
+dynamic = ["version"]
+description = "Editor de roteiros com mesa de cards"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["PySide6-Essentials==6.12.0"]
+
+[project.gui-scripts]
+evr = "evr.app:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+build = ["pyinstaller>=6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/evr/__init__.py"
+
+[tool.pytest.ini_options]
+testpaths = ["testes"]
+addopts = "-p no:cacheprovider"
