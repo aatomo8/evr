@@ -367,10 +367,19 @@ class Recorte(QWidget):
         layout.endLayout()
         return max(1, total)
 
+    def _altura_linha(self) -> int:
+        """A altura que o editor do card dá a cada linha, medida no layout dele. A da fonte não serve: o arredondamento
+        muda com o sistema e a fonte, e o lineSpacing() inteiro deixava o card 1 px menor por linha (com rolagem já
+        na segunda), no Windows e no Linux com algumas fontes."""
+        bloco = self.campo.document().firstBlock()
+        altura = self.campo.document().documentLayout().blockBoundingRect(bloco).height()
+        linhas = bloco.layout().lineCount() if bloco.layout() is not None else 0
+        if altura > 0 and linhas > 0:
+            return math.ceil(altura / linhas - 0.001)    # todas as linhas do card têm a mesma fonte
+        return math.ceil(QFontMetricsF(self.campo.font()).lineSpacing())
+
     def _dispor(self) -> None:
-        # O editor arredonda a altura de cada linha para cima; o lineSpacing() inteiro arredonda para o mais próximo
-        # e, com algumas fontes e DPIs (no Windows, por exemplo), deixava o card 1 px menor por linha.
-        altura_linha = math.ceil(QFontMetricsF(self.campo.font()).lineSpacing())
+        altura_linha = self._altura_linha()
         margens = self.coluna.contentsMargins()
         longo = self._contar_linhas(self.MAX_LINHAS + 1) > self.MAX_LINHAS
         self.botao.setVisible(longo)

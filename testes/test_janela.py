@@ -1559,7 +1559,9 @@ def test_colunas_que_aparecem_e_somem_nao_tiram_o_leitor_do_lugar(abrir, paragra
     janela.resize(1600, 800)
     QApplication.processEvents()
     barra = janela.veio.verticalScrollBar()
-    barra.setValue(barra.maximum() // 2)
+    # O meio pelo texto, e não pela barra: num documento grande o Qt faz o layout aos poucos, e o máximo da barra
+    # muda até terminar (numa máquina lenta, "metade do máximo" caía além do layout feito, no fim do texto).
+    janela.veio.posicionar(len(janela.documento.estado.texto) // 2)
     QApplication.processEvents()
 
     def no_topo() -> int:
