@@ -372,7 +372,8 @@ class Projeto:
                 continue
             if origem.is_dir():
                 novos.append((origem.name, origem))       # a pasta em si: entra mesmo vazia
-                for item in sorted(origem.rglob("*")):
+                # A mesma ordem em todo sistema (o Path do Windows compara sem maiúsculas; o do Linux, com elas).
+                for item in sorted(origem.rglob("*"), key=lambda p: (p.as_posix().casefold(), p.as_posix())):
                     if item.is_symlink() or item.name in _LIXO_DO_SISTEMA:
                         continue
                     if item.is_file() or (item.is_dir() and not any(item.iterdir())):

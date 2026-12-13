@@ -79,7 +79,7 @@ def test_varios_arquivos_entram_todos_ou_nenhum(tmp_path):
 
 def test_trazer_arquivos_e_pastas(projeto, fora):
     nomes = projeto.trazer([fora / "notas.md", fora / "Pesquisa"])
-    assert nomes == ["notas.md", "Pesquisa/Sub/b.pdf", "Pesquisa/a.md"]    # sem o lixo do sistema
+    assert nomes == ["notas.md", "Pesquisa/a.md", "Pesquisa/Sub/b.pdf"]    # sem o lixo do sistema
     assert projeto.arquivos() == ["Pesquisa/Sub/b.pdf", "Pesquisa/a.md", "notas.md", ROTEIRO]
     assert projeto.ler_arquivo("Pesquisa/Sub/b.pdf") == b"%PDF"
     assert (fora / "notas.md").exists()                    # copiados: o original fica
@@ -88,7 +88,7 @@ def test_trazer_arquivos_e_pastas(projeto, fora):
 def test_trazer_de_novo_nunca_substitui(projeto, fora):
     projeto.trazer([fora / "notas.md", fora / "Pesquisa"])
     assert projeto.trazer([fora / "notas.md", fora / "Pesquisa"]) == [
-        "notas 2.md", "Pesquisa 2/Sub/b.pdf", "Pesquisa 2/a.md"]
+        "notas 2.md", "Pesquisa 2/a.md", "Pesquisa 2/Sub/b.pdf"]
     (fora / ROTEIRO).write_bytes(b"outro")
     assert projeto.trazer([fora / ROTEIRO]) == ["roteiro 2.md"]          # o roteiro principal nunca é trocado
     assert projeto.ler_arquivo(ROTEIRO) != b"outro"

@@ -4,6 +4,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import sys
 
 import pytest
 
@@ -66,7 +67,11 @@ def test_criar_nunca_substitui(tmp_path):
     assert existente.read_text(encoding="utf-8") == "de alguém"
 
 
-@pytest.mark.parametrize("nome", ["Projeto #1?.evr", "100% ação & reação.evr", "com espaço.evr"])
+NO_WINDOWS = pytest.mark.skipif(sys.platform == "win32", reason="o Windows não permite (o erro é tratado)")
+
+
+@pytest.mark.parametrize("nome", [pytest.param("Projeto #1?.evr", marks=NO_WINDOWS),   # ? é proibido no Windows
+                                  "100% ação & reação.evr", "com espaço.evr", "Projeto #1.evr"])
 def test_caminhos_com_caracteres_especiais(tmp_path, nome):
     p = Pacote.criar(tmp_path / nome)
     p.gravar("roteiro.md", b"x")
@@ -160,7 +165,9 @@ def test_mudanca_de_outro_programa_e_detectada(novo, tmp_path):
     assert not p.mudou_por_fora()
 
 
-@pytest.mark.parametrize("como", ["mover", "apagar", "trocar"])
+# No Windows, um arquivo aberto (o SQLite o mantém aberto) não pode ser movido nem apagado: não há o que detectar.
+@pytest.mark.parametrize("como", [pytest.param("mover", marks=NO_WINDOWS), pytest.param("apagar", marks=NO_WINDOWS),
+                                  "trocar"])
 def test_arquivo_movido_apagado_ou_trocado_e_detectado(novo, tmp_path, como):
     p = novo()
     caminho = p.caminho

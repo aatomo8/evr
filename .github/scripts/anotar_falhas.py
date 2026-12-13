@@ -14,11 +14,18 @@ def escapar_propriedade(texto: str) -> str:
 
 
 def main(caminho: str) -> None:
+    falhas = []
     for caso in ET.parse(caminho).iter("testcase"):
         for problema in (*caso.iter("failure"), *caso.iter("error")):
             nome = f"{caso.get('classname')}::{caso.get('name')}"
-            detalhe = (problema.text or problema.get("message") or "")[-1500:]
-            print(f"::error title={escapar_propriedade(nome)}::{escapar(detalhe)}")
+            falhas.append((nome, (problema.text or problema.get("message") or "")[-1500:]))
+    if not falhas:
+        return
+    # A primeira anotação lista todas: o GitHub só mostra as 10 primeiras de cada passo.
+    lista = "\n".join(nome for nome, _ in falhas)
+    print(f"::error title={escapar_propriedade(f'{len(falhas)} teste(s) falharam')}::{escapar(lista)}")
+    for nome, detalhe in falhas[:9]:
+        print(f"::error title={escapar_propriedade(nome)}::{escapar(detalhe)}")
 
 
 if __name__ == "__main__":
