@@ -1,7 +1,7 @@
 # Continuar daqui
 
 > Ponto de parada: **04/12/2026**. Comece por este arquivo. Os detalhes estão em [HISTORICO.md](HISTORICO.md), as
-> decisões do produto no [README](../README.md) e a licença em [INTERFACE.md](INTERFACE.md).
+> decisões do produto em [PLANEJAMENTO.md](PLANEJAMENTO.md) e a licença em [INTERFACE.md](INTERFACE.md).
 
 ## Onde paramos
 
